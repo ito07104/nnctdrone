@@ -3,202 +3,194 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>信州ドローン宅配便｜スマートロッカー端末シミュレーター</title>
+  <title>信州ドローン宅配｜スマートロッカー端末</title>
   <meta name="description" content="長野県山間部スマートロッカー端末シミュレーター。カメラQRコード読み取りと3D扉開錠アニメーションに対応。">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231c5c36'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E%F0%9F%93%A6%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2316a34a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E%F0%9F%93%A6%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./css/style.css">
 </head>
-<body>
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="brand-identity" href="./index.html">
-        <div class="brand-mark" aria-hidden="true">🚁</div>
-        <div>
-          <p class="brand-title">信州ドローン宅配便</p>
-          <p class="brand-subtitle">スマートロッカー端末シミュレーター</p>
+<body class="kiosk-page">
+  <h1 class="sr-only">スマートロッカー端末（QRコードスキャン＆開錠）</h1>
+
+  <!-- Top Kiosk Status Bar -->
+  <header class="kiosk-header">
+    <div class="kiosk-header-inner">
+      <div class="kiosk-brand-group">
+        <div class="kiosk-station-badge" aria-hidden="true">📦</div>
+        <div class="kiosk-selector-wrap">
+          <label for="locker-selector" class="sr-only">設置ロッカーを切り替え</label>
+          <select id="locker-selector" class="kiosk-select"></select>
+          <p id="terminal-address" class="kiosk-address">読み込み中...</p>
         </div>
-      </a>
-      <nav class="mode-nav" aria-label="画面切替">
-        <a class="mode-link" href="./index.html">🛒 ユーザー注文</a>
-        <a class="mode-link" href="./store.html">🏪 スーパー端末</a>
-        <a class="mode-link is-active" href="./locker.html" aria-current="page">📦 ロッカー端末</a>
-      </nav>
+      </div>
+
+      <div class="kiosk-header-actions">
+        <button id="btn-drone-arrive" class="btn btn-secondary btn-sm" type="button">
+          🚁 配達到着を反映
+          <span id="delivering-count-badge" class="mini-count tabular-nums">0</span>
+        </button>
+        <button id="btn-sound-toggle" class="btn btn-secondary btn-sm" type="button" aria-pressed="false">
+          🔊 音ON
+        </button>
+        <button id="btn-reset-used-tokens" class="btn btn-ghost btn-sm" type="button" title="同じQRコードを再テストしたいときに使用">
+          ♻️ リセット
+        </button>
+        <a class="btn btn-ghost btn-sm" href="./store.html">🏪 スーパー端末</a>
+        <a class="btn btn-soft btn-sm" href="./index.html">← 注文画面へ戻る</a>
+      </div>
     </div>
   </header>
 
-  <main class="main-container">
-    <h1 class="sr-only">スマートロッカー端末シミュレーター（QR読み取り＆開錠）</h1>
+  <main class="kiosk-main">
+    <div id="global-error" class="alert alert-error" style="margin-bottom: 1rem;" hidden role="alert"></div>
 
-    <div id="global-error" class="alert alert-error" hidden role="alert"></div>
-
-    <!-- Active Locker Terminal Switcher Bar -->
-    <section class="terminal-bar" aria-label="設置ロッカー切替">
-      <div class="terminal-top">
-        <div>
-          <span class="terminal-kicker">SMART LOCKER TERMINAL / 設置ロッカー切替</span>
-        </div>
-        <button id="btn-sound-toggle" class="sound-toggle" type="button" aria-pressed="false">
-          🔊 効果音 ON
-        </button>
-      </div>
-      <div class="terminal-select-row">
-        <label for="locker-selector" class="sr-only">この端末の設置ロッカーを選択</label>
-        <select id="locker-selector" class="terminal-select"></select>
-        <p id="terminal-address" class="terminal-address">📍 読み込み中...</p>
-      </div>
-    </section>
-
-    <!-- Status Legend & Drone Arrival Demo Controls -->
-    <div class="locker-toolbar">
-      <div class="legend-list" aria-label="Box状態の凡例">
-        <span class="legend-item"><span class="led-dot led-empty"></span>空き</span>
-        <span class="legend-item"><span class="led-dot led-delivering"></span>配達中</span>
-        <span class="legend-item"><span class="led-dot led-stored"></span>荷物格納中</span>
-        <span class="legend-item"><span class="led-dot led-open"></span>開錠中</span>
-      </div>
-      <div class="drone-action-bar">
-        <button id="btn-drone-arrive" class="btn btn-accent btn-sm" type="button">
-          🚁 ドローン到着（全注文を格納済みにする）
-          <span id="delivering-count-badge" class="count-pill tabular-nums" style="background: rgba(0,0,0,0.22);">0</span>
-        </button>
-        <button id="btn-reset-used-tokens" class="btn btn-secondary btn-sm" type="button" title="同じQRコードを再テストしたいときに使用">
-          ♻️ 使用済履歴リセット
-        </button>
-      </div>
-    </div>
-
-    <!-- 3D Smart Locker Cabinet (Box 1 - 6) -->
-    <section id="locker-cabinet" class="locker-cabinet" aria-label="スマートロッカー扉一覧">
-      <div id="locker-grid" class="locker-grid"></div>
-    </section>
-
-    <!-- Verification Feedback Banner -->
-    <div id="scan-feedback" class="alert" hidden role="alert" aria-live="assertive"></div>
-
-    <!-- QR Scanner & Fallback Controls -->
-    <section class="card scanner-panel" aria-labelledby="scanner-heading">
-      <div>
-        <h2 id="scanner-heading" class="section-heading">🔓 お荷物の受け取り（QRコード開錠）</h2>
-        <p class="section-lead" style="margin-bottom: 0;">
-          注文画面に表示されたQRコードをカメラにかざしてください。別端末で注文したQRコードもそのまま開錠できます。
-        </p>
-      </div>
-
-      <!-- Primary Camera Controls -->
-      <div class="stack-sm">
-        <button id="btn-start-camera" class="btn btn-primary btn-lg btn-block" type="button">
-          📷 カメラでQRコードを読み取る
-        </button>
-        <button id="btn-stop-camera" class="btn btn-danger-outline btn-block" type="button" hidden>
-          ⏹ カメラを停止する
-        </button>
-      </div>
-
-      <!-- Live Camera Viewport -->
-      <div id="camera-stage" class="camera-stage" hidden>
-        <div id="qr-reader"></div>
-        <p id="camera-status" class="camera-status">カメラを起動しています...</p>
-      </div>
-
-      <!-- Hidden container strictly for html5-qrcode scanFile() -->
-      <div id="qr-file-scanner-hidden" hidden></div>
-
-      <!-- Fallback Inputs (File Upload / 6-digit PIN / Raw QR Text) -->
-      <div class="fallback-box">
-        <p style="margin: 0 0 0.7rem; font-weight: 800; font-size: 0.96rem; color: var(--text-sub);">
-          カメラが使えない環境・デモ用の代替開錠方法
-        </p>
-        <div class="fallback-tabs" role="tablist" aria-label="代替開錠方法の切替">
-          <button id="ftab-file" class="fallback-tab is-active" type="button" role="tab" aria-selected="true" data-ftab="file">
-            🖼️ QR画像読取
-          </button>
-          <button id="ftab-pin" class="fallback-tab" type="button" role="tab" aria-selected="false" data-ftab="pin">
-            🔢 6桁PIN入力
-          </button>
-          <button id="ftab-text" class="fallback-tab" type="button" role="tab" aria-selected="false" data-ftab="text">
-            📋 QRテキスト
-          </button>
-        </div>
-
-        <!-- Panel 1: QR Image Upload (scanFile) -->
-        <div id="fpanel-file" class="stack-sm">
-          <div class="file-dropzone">
-            <span style="font-size: 1.9rem;" aria-hidden="true">🖼️</span>
-            <p style="margin: 0; font-weight: 700; font-size: 0.96rem;">保存したQRコード画像（PNG / JPG）から開錠</p>
-            <label for="qr-file-input" class="btn btn-secondary btn-sm">画像ファイルを選択して読み取る</label>
-            <input id="qr-file-input" type="file" accept="image/*" class="sr-only">
-            <p id="qr-file-status" style="margin: 0; font-size: 0.86rem; color: var(--text-muted);">
-              注文画面の「QR画像を保存」で出力した画像をそのまま読み込めます
-            </p>
+    <!-- 2-Column Kiosk Workspace: Left Doors Unit / Right Touch Panel -->
+    <div class="kiosk-grid">
+      <!-- Left: Physical Locker Door Unit (BOX 01 - 06) -->
+      <section id="locker-cabinet" class="locker-unit-panel" aria-labelledby="locker-unit-heading">
+        <div class="unit-panel-head">
+          <h2 id="locker-unit-heading" class="unit-panel-title">スマートロッカー扉ユニット</h2>
+          <div class="legend-strip" aria-label="Box状態の凡例">
+            <span class="legend-item"><span class="led-dot led-empty"></span>空き</span>
+            <span class="legend-item"><span class="led-dot led-delivering"></span>配達中</span>
+            <span class="legend-item"><span class="led-dot led-stored"></span>受取可能</span>
+            <span class="legend-item"><span class="led-dot led-open"></span>開錠中</span>
           </div>
         </div>
 
-        <!-- Panel 2: 6-digit PIN Input -->
-        <div id="fpanel-pin" class="stack-sm" hidden>
-          <label for="pin-input" style="font-weight: 700; font-size: 0.95rem;">
-            同一ブラウザで発行した注文の6桁PINコードを入力
-          </label>
-          <form id="pin-form" class="inline-form is-row">
-            <input
-              id="pin-input"
-              class="input-field pin-input tabular-nums"
-              type="text"
-              inputmode="numeric"
-              pattern="[0-9\s]{6,8}"
-              maxlength="7"
-              placeholder="123456"
-              autocomplete="off"
-              aria-label="6桁の予備PINコード"
-            >
-            <button type="submit" class="btn btn-primary">PINで開錠</button>
-          </form>
+        <div class="locker-housing">
+          <div id="locker-grid" class="locker-doors-grid"></div>
         </div>
 
-        <!-- Panel 3: QR JSON Text Paste -->
-        <div id="fpanel-text" class="stack-sm" hidden>
-          <label for="qr-text-input" style="font-weight: 700; font-size: 0.95rem;">
-            QRコードのJSON文字列を貼り付けて開錠（別端末データも対応）
-          </label>
-          <form id="qr-text-form" class="inline-form">
-            <textarea
-              id="qr-text-input"
-              class="input-field"
-              placeholder='{"oid":"NGN-20261231-1234","lid":"L01","box":1,"sm":"テストスーパー1","cnt":2,"pin":"123456","tk":"ABC123DEF4"}'
-              aria-label="QRコードのJSONテキスト"
-            ></textarea>
-            <button type="submit" class="btn btn-primary">テキストを読み取って開錠</button>
-          </form>
+        <div class="unit-panel-foot">
+          <span>対象Boxの扉が自動で開錠します</span>
+          <span class="tabular-nums">BOX 01 – 06</span>
         </div>
-      </div>
-    </section>
+      </section>
+
+      <!-- Right: Matte White Touch Panel Operation Area -->
+      <section class="touch-panel" aria-labelledby="scanner-heading">
+        <div>
+          <span class="touch-kicker">PICKUP TERMINAL</span>
+          <h2 id="scanner-heading" class="touch-heading">お荷物の受け取り</h2>
+          <p class="touch-lead">QRコードをスキャナーにかざしてください</p>
+        </div>
+
+        <!-- Alert Slot for Wrong Locker / Already Used / Completion -->
+        <div id="scan-feedback" class="alert" hidden role="alert" aria-live="assertive"></div>
+
+        <!-- Main Hero Camera CTA -->
+        <div class="scan-cta-stack">
+          <button id="btn-start-camera" class="btn btn-primary btn-scan-hero btn-block" type="button">
+            📷 QRコードをスキャンする
+          </button>
+          <button id="btn-stop-camera" class="btn btn-danger-outline btn-block" type="button" hidden>
+            ⏹ スキャンを停止する
+          </button>
+        </div>
+
+        <!-- Clean Camera Preview Box -->
+        <div id="camera-stage" class="camera-stage" hidden>
+          <div id="qr-reader"></div>
+          <p id="camera-status" class="camera-status">カメラを起動しています...</p>
+        </div>
+
+        <!-- Hidden container for html5-qrcode scanFile() -->
+        <div id="qr-file-scanner-hidden" hidden></div>
+
+        <!-- Collapsible Alternative Unlock Methods (Image / PIN / JSON Text) -->
+        <details id="alt-methods-accordion" class="alt-accordion">
+          <summary>
+            <span>その他の受け取り方法（QR画像・6桁PIN・テキスト）</span>
+            <span class="alt-chevron" aria-hidden="true">▾</span>
+          </summary>
+          <div class="alt-accordion-body">
+            <div class="fallback-tabs" role="tablist" aria-label="代替開錠方法の切替">
+              <button id="ftab-file" class="fallback-tab is-active" type="button" role="tab" aria-selected="true" data-ftab="file">
+                🖼️ QR画像
+              </button>
+              <button id="ftab-pin" class="fallback-tab" type="button" role="tab" aria-selected="false" data-ftab="pin">
+                🔢 6桁PIN
+              </button>
+              <button id="ftab-text" class="fallback-tab" type="button" role="tab" aria-selected="false" data-ftab="text">
+                📋 QRテキスト
+              </button>
+            </div>
+
+            <!-- Panel 1: QR Image File Upload -->
+            <div id="fpanel-file" class="stack-sm">
+              <div class="file-dropzone">
+                <p style="margin: 0; font-weight: 700; font-size: 0.84rem; color: var(--text-main);">保存したQR画像（PNG / JPG）から開錠</p>
+                <label for="qr-file-input" class="btn btn-secondary btn-sm">画像ファイルを選択</label>
+                <input id="qr-file-input" type="file" accept="image/*" class="sr-only">
+                <p id="qr-file-status" style="margin: 0; font-size: 0.76rem; color: var(--text-muted);">
+                  注文画面の「QR画像を保存」で出力した画像を読み込めます
+                </p>
+              </div>
+            </div>
+
+            <!-- Panel 2: 6-digit PIN Entry -->
+            <div id="fpanel-pin" class="stack-sm" hidden>
+              <label for="pin-input" style="font-weight: 700; font-size: 0.82rem; color: var(--text-sub);">
+                同一ブラウザで発行した6桁PINコードを入力
+              </label>
+              <form id="pin-form" class="inline-form is-row">
+                <input
+                  id="pin-input"
+                  class="input-field pin-input tabular-nums"
+                  type="text"
+                  inputmode="numeric"
+                  pattern="[0-9\s]{6,8}"
+                  maxlength="7"
+                  placeholder="123456"
+                  autocomplete="off"
+                  aria-label="6桁の予備PINコード"
+                >
+                <button type="submit" class="btn btn-primary">開錠</button>
+              </form>
+            </div>
+
+            <!-- Panel 3: Direct QR JSON Paste -->
+            <div id="fpanel-text" class="stack-sm" hidden>
+              <label for="qr-text-input" style="font-weight: 700; font-size: 0.82rem; color: var(--text-sub);">
+                QRコードのJSONテキストを貼り付けて開錠
+              </label>
+              <form id="qr-text-form" class="inline-form">
+                <textarea
+                  id="qr-text-input"
+                  class="input-field"
+                  placeholder='{"oid":"NGN-20261231-1234","lid":"L01","box":1,"sm":"テストスーパー1","cnt":2,"pin":"123456","tk":"ABC123DEF4"}'
+                  aria-label="QRコードのJSONテキスト"
+                ></textarea>
+                <button type="submit" class="btn btn-primary btn-block">テキストで開錠する</button>
+              </form>
+            </div>
+          </div>
+        </details>
+      </section>
+    </div>
   </main>
 
   <!-- Unlock Success Modal -->
   <div id="unlock-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="unlock-modal-title">
     <div class="modal-dialog">
-      <div class="modal-header-success">
-        <span id="unlock-modal-box" class="modal-big-box tabular-nums">Box #1</span>
-        <h2 id="unlock-modal-title">Box #1 が開きました！</h2>
+      <div class="modal-success-top">
+        <div class="modal-check-icon" aria-hidden="true">✓</div>
+        <span id="unlock-modal-box" class="modal-box-pill tabular-nums">BOX 01</span>
+        <h2 id="unlock-modal-title">BOX 01 が開きました</h2>
         <p>お荷物をお受け取りください</p>
       </div>
       <div class="modal-body">
-        <div class="alert alert-success" style="margin-bottom: 0;">
-          <span class="alert-icon" aria-hidden="true">📦</span>
-          <div>
-            お荷物を取り出したら、扉を閉めて下の完了ボタンを押してください。
-          </div>
-        </div>
-        <table class="qr-details-table tabular-nums">
+        <table class="detail-table tabular-nums">
           <tbody>
             <tr>
               <th>受取ロッカー</th>
               <td id="unlock-detail-locker">-</td>
             </tr>
             <tr>
-              <th>スーパー名</th>
+              <th>注文店舗</th>
               <td id="unlock-detail-sm">-</td>
             </tr>
             <tr>
@@ -212,17 +204,13 @@
           </tbody>
         </table>
         <button id="btn-complete-pickup" class="btn btn-primary btn-lg btn-block" type="button">
-          ✅ 扉を閉めて受取完了
+          扉を閉めて受取完了
         </button>
       </div>
     </div>
   </div>
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
-
-  <footer class="site-footer">
-    長野県山間部 ドローン配送＆スマートロッカー開錠デモシステム（静的Webアプリ・GitHub Pages対応）
-  </footer>
 
   <!-- QR Code Scanner Library (CDN) -->
   <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>

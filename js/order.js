@@ -1,5 +1,6 @@
 /* ==========================================================================
    信州ドローン宅配便 - ユーザー注文＆QRコード発行ロジック (js/order.js)
+   ※ 既存のDB読込・Box自動割当・コンパクトJSON QR生成・localStorage履歴ロジックを維持
    ========================================================================== */
 
 (() => {
@@ -12,12 +13,9 @@
 
   const DEFAULT_MAX_PAYLOAD_G = 5000;
 
-  // Application State
   const state = {
     db: null,
     maxPayloadG: DEFAULT_MAX_PAYLOAD_G,
-    currentTab: "new", // "new" | "history"
-    currentStep: 1, // 1..4
     selectedLockerId: null,
     selectedSupermarketId: null,
     selectedCategory: "すべて",
@@ -26,67 +24,69 @@
     modalOrder: null
   };
 
-  // DOM References
   const els = {
     globalError: document.getElementById("global-error"),
-    tabNewOrder: document.getElementById("tab-new-order"),
-    tabHistory: document.getElementById("tab-history"),
-    historyCountPill: document.getElementById("history-count-pill"),
-    viewOrderFlow: document.getElementById("view-order-flow"),
-    viewHistory: document.getElementById("view-history"),
+    appLogoHome: document.getElementById("app-logo-home"),
+    btnOpenHistory: document.getElementById("btn-open-history"),
+    historyCountBadge: document.getElementById("history-count-badge"),
 
-    stepperBtns: [
-      document.getElementById("stepper-1"),
-      document.getElementById("stepper-2"),
-      document.getElementById("stepper-3"),
-      document.getElementById("stepper-4")
-    ],
-    stepSections: [
-      document.getElementById("step-1"),
-      document.getElementById("step-2"),
-      document.getElementById("step-3"),
-      document.getElementById("step-4")
-    ],
+    btnOpenLockerSheet: document.getElementById("btn-open-locker-sheet"),
+    activeLockerName: document.getElementById("active-locker-name"),
 
-    lockerList: document.getElementById("locker-list"),
-    step2LockerLabel: document.getElementById("step2-locker-label"),
-    btnBackToStep1: document.getElementById("btn-back-to-step1"),
-    supermarketList: document.getElementById("supermarket-list"),
+    viewShop: document.getElementById("view-shop"),
+    storesCountHint: document.getElementById("stores-count-hint"),
+    supermarketStrip: document.getElementById("supermarket-strip"),
+    activeStoreFeeHint: document.getElementById("active-store-fee-hint"),
+    categoryTabs: document.getElementById("category-tabs"),
+    productList: document.getElementById("product-list"),
 
-    step3ContextLabel: document.getElementById("step3-context-label"),
-    btnBackToStep2: document.getElementById("btn-back-to-step2"),
-    payloadCard: document.getElementById("payload-card"),
-    payloadNumbers: document.getElementById("payload-numbers"),
-    payloadProgressbar: document.getElementById("payload-progressbar"),
-    payloadFill: document.getElementById("payload-fill"),
-    payloadWarning: document.getElementById("payload-warning"),
-    categoryBar: document.getElementById("category-bar"),
-    productGrid: document.getElementById("product-grid"),
+    floatingCartWrap: document.getElementById("floating-cart-wrap"),
+    btnOpenCheckout: document.getElementById("btn-open-checkout"),
+    cartBarCount: document.getElementById("cart-bar-count"),
+    cartBarWeight: document.getElementById("cart-bar-weight"),
+    cartBarFill: document.getElementById("cart-bar-fill"),
+    cartBarTotal: document.getElementById("cart-bar-total"),
 
-    cartItemCount: document.getElementById("cart-item-count"),
-    btnClearCart: document.getElementById("btn-clear-cart"),
-    cartItemsList: document.getElementById("cart-items-list"),
-    cartSubtotal: document.getElementById("cart-subtotal"),
-    cartDeliveryFee: document.getElementById("cart-delivery-fee"),
-    cartGrandTotal: document.getElementById("cart-grand-total"),
-    btnConfirmOrder: document.getElementById("btn-confirm-order"),
-
-    qrBoxNumber: document.getElementById("qr-box-number"),
-    qrPinCode: document.getElementById("qr-pin-code"),
+    viewTicket: document.getElementById("view-ticket"),
     orderQrCanvas: document.getElementById("order-qr-canvas"),
     btnDownloadQr: document.getElementById("btn-download-qr"),
     btnCopyQrText: document.getElementById("btn-copy-qr-text"),
-    qrOrderId: document.getElementById("qr-order-id"),
-    qrLockerInfo: document.getElementById("qr-locker-info"),
-    qrSupermarketName: document.getElementById("qr-supermarket-name"),
-    qrItemsSummary: document.getElementById("qr-items-summary"),
-    qrTotalSummary: document.getElementById("qr-total-summary"),
-    btnGoStoreTest: document.getElementById("btn-go-store-test"),
+    ticketLockerName: document.getElementById("ticket-locker-name"),
+    ticketBoxBadge: document.getElementById("ticket-box-badge"),
+    ticketPinCode: document.getElementById("ticket-pin-code"),
+    ticketOrderId: document.getElementById("ticket-order-id"),
+    ticketSupermarketName: document.getElementById("ticket-supermarket-name"),
+    ticketItemsSummary: document.getElementById("ticket-items-summary"),
+    ticketTotalSummary: document.getElementById("ticket-total-summary"),
     btnGoLockerTest: document.getElementById("btn-go-locker-test"),
+    btnGoStoreTest: document.getElementById("btn-go-store-test"),
     btnStartNewOrder: document.getElementById("btn-start-new-order"),
 
-    historyList: document.getElementById("history-list"),
+    lockerSheet: document.getElementById("locker-sheet"),
+    btnCloseLockerSheet: document.getElementById("btn-close-locker-sheet"),
+    lockerChoiceList: document.getElementById("locker-choice-list"),
+
+    checkoutSheet: document.getElementById("checkout-sheet"),
+    btnCloseCheckoutSheet: document.getElementById("btn-close-checkout-sheet"),
+    checkoutLockerLabel: document.getElementById("checkout-locker-label"),
+    checkoutStoreLabel: document.getElementById("checkout-store-label"),
+    checkoutWeightBox: document.getElementById("checkout-weight-box"),
+    checkoutWeightNumbers: document.getElementById("checkout-weight-numbers"),
+    checkoutWeightProgressbar: document.getElementById("checkout-weight-progressbar"),
+    checkoutWeightFill: document.getElementById("checkout-weight-fill"),
+    checkoutWeightWarning: document.getElementById("checkout-weight-warning"),
+    checkoutItemCount: document.getElementById("checkout-item-count"),
+    btnClearCart: document.getElementById("btn-clear-cart"),
+    checkoutItemsList: document.getElementById("checkout-items-list"),
+    checkoutSubtotal: document.getElementById("checkout-subtotal"),
+    checkoutDeliveryFee: document.getElementById("checkout-delivery-fee"),
+    checkoutGrandTotal: document.getElementById("checkout-grand-total"),
+    btnConfirmOrder: document.getElementById("btn-confirm-order"),
+
+    historySheet: document.getElementById("history-sheet"),
+    btnCloseHistorySheet: document.getElementById("btn-close-history-sheet"),
     btnClearHistory: document.getElementById("btn-clear-history"),
+    historyList: document.getElementById("history-list"),
 
     historyQrModal: document.getElementById("history-qr-modal"),
     modalHistoryBox: document.getElementById("modal-history-box"),
@@ -112,7 +112,15 @@
   }
 
   function formatWeight(grams) {
-    return `${Number(grams).toLocaleString("ja-JP")} g`;
+    return `${Number(grams).toLocaleString("ja-JP")}g`;
+  }
+
+  function formatKg(grams, digits = 1) {
+    return (Number(grams) / 1000).toFixed(digits);
+  }
+
+  function formatBoxCode(boxNum) {
+    return `BOX ${String(boxNum).padStart(2, "0")}`;
   }
 
   function formatPin(pin) {
@@ -148,9 +156,7 @@
     toast.className = "toast";
     toast.textContent = message;
     els.toastContainer.appendChild(toast);
-    setTimeout(() => {
-      toast.remove();
-    }, 2800);
+    setTimeout(() => toast.remove(), 2600);
   }
 
   function showGlobalError(message) {
@@ -159,7 +165,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     LocalStorage Helpers
+     LocalStorage Helpers (Preserved Identically)
      -------------------------------------------------------------------------- */
   function loadOrders() {
     try {
@@ -207,13 +213,12 @@
         return { box: b, wasFull: false };
       }
     }
-    // If all 6 demo boxes are occupied in localStorage, wrap cleanly
     const fallbackBox = (activeOrders.length % boxCount) + 1;
     return { box: fallbackBox, wasFull: true };
   }
 
   /* --------------------------------------------------------------------------
-     Order & QR Code Generation
+     Order & QR Code Generation (Preserved Identically)
      -------------------------------------------------------------------------- */
   function generateOrderId() {
     const now = new Date();
@@ -263,20 +268,20 @@
     return JSON.stringify(payload);
   }
 
-  function renderQrToCanvas(canvasEl, qrText) {
+  function renderQrToCanvas(canvasEl, qrText, width = 210) {
     if (!window.QRCode || typeof window.QRCode.toCanvas !== "function") {
-      showGlobalError("QRコード生成ライブラリの読み込みに失敗しました。通信環境を確認してページを再読み込みしてください。");
+      showGlobalError("QRコード生成ライブラリの読み込みに失敗しました。再読み込みしてください。");
       return;
     }
     window.QRCode.toCanvas(
       canvasEl,
       qrText,
       {
-        width: 240,
+        width,
         margin: 2,
         errorCorrectionLevel: "M",
         color: {
-          dark: "#111814",
+          dark: "#111827",
           light: "#ffffff"
         }
       },
@@ -339,8 +344,15 @@
     return state.db.supermarkets.find((s) => s.id === state.selectedSupermarketId) || null;
   }
 
+  function getCompatibleSupermarkets(locker) {
+    if (!state.db || !locker) return [];
+    return state.db.supermarkets.filter((sm) =>
+      locker.availableSupermarketIds.includes(sm.id)
+    );
+  }
+
   function getProductsForSupermarket(supermarketId) {
-    if (!state.db) return [];
+    if (!state.db || !supermarketId) return [];
     return state.db.products.filter((p) => p.supermarketId === supermarketId);
   }
 
@@ -376,245 +388,262 @@
   }
 
   /* --------------------------------------------------------------------------
-     Rendering Functions
+     UI Rendering: Delivery Bar, Stores, Categories, Products, Cart Bar
      -------------------------------------------------------------------------- */
-  function updateHistoryCountBadge() {
-    const orders = loadOrders();
-    els.historyCountPill.textContent = String(orders.length);
+  function updateHistoryBadge() {
+    const count = loadOrders().length;
+    els.historyCountBadge.textContent = String(count);
+    els.historyCountBadge.hidden = count === 0;
   }
 
-  function switchTab(tab) {
-    state.currentTab = tab;
-    const isNew = tab === "new";
-    els.tabNewOrder.classList.toggle("is-active", isNew);
-    els.tabNewOrder.setAttribute("aria-selected", String(isNew));
-    els.tabHistory.classList.toggle("is-active", !isNew);
-    els.tabHistory.setAttribute("aria-selected", String(!isNew));
+  function selectLocker(lockerId, silent = false) {
+    const locker = state.db.lockers.find((l) => l.id === lockerId);
+    if (!locker) return;
 
-    els.viewOrderFlow.hidden = !isNew;
-    els.viewHistory.hidden = isNew;
+    const prevLockerId = state.selectedLockerId;
+    state.selectedLockerId = locker.id;
 
-    if (!isNew) {
-      renderHistory();
-    } else {
-      renderLockers();
+    const compatible = getCompatibleSupermarkets(locker);
+    const stillValid = compatible.some((s) => s.id === state.selectedSupermarketId);
+    if (!stillValid) {
+      state.selectedSupermarketId = compatible[0] ? compatible[0].id : null;
+      state.selectedCategory = "すべて";
+      state.cart = {};
+    }
+
+    renderDeliveryBar();
+    renderSupermarketStrip();
+    renderCategoryTabs();
+    renderProductList();
+    renderFloatingCart();
+
+    if (!silent && prevLockerId && prevLockerId !== locker.id) {
+      showToast(`配達先を「${locker.name}」に変更しました`);
     }
   }
 
-  function goToStep(stepNumber) {
-    state.currentStep = stepNumber;
+  function selectSupermarket(smId) {
+    if (state.selectedSupermarketId === smId) return;
+    const hadItems = Object.keys(state.cart).length > 0;
+    state.selectedSupermarketId = smId;
+    state.selectedCategory = "すべて";
+    state.cart = {};
 
-    els.stepSections.forEach((sec, idx) => {
-      sec.hidden = idx + 1 !== stepNumber;
-    });
+    renderSupermarketStrip();
+    renderCategoryTabs();
+    renderProductList();
+    renderFloatingCart();
 
-    els.stepperBtns.forEach((btn, idx) => {
-      const s = idx + 1;
-      btn.classList.toggle("is-current", s === stepNumber);
-      btn.classList.toggle("is-done", s < stepNumber);
-
-      // Allow jumping back to earlier steps (except after completing step 4, allow jumping to 1-3 to start fresh)
-      if (s < stepNumber && stepNumber < 4) {
-        btn.disabled = false;
-      } else if (s === stepNumber) {
-        btn.disabled = false;
-      } else {
-        btn.disabled = true;
-      }
-    });
-
-    if (stepNumber === 1) renderLockers();
-    if (stepNumber === 2) renderSupermarkets();
-    if (stepNumber === 3) renderCatalogStep();
-    if (stepNumber === 4) renderOrderTicket();
-
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (hadItems) {
+      showToast("お店を切り替えたためカートをリセットしました");
+    }
   }
 
-  function renderLockers() {
+  function renderDeliveryBar() {
+    const locker = getSelectedLocker();
+    els.activeLockerName.textContent = locker
+      ? `${locker.name}（${locker.id}）`
+      : "ロッカーを選択してください";
+  }
+
+  function renderLockerSheetList() {
     if (!state.db) return;
-    els.lockerList.innerHTML = "";
+    els.lockerChoiceList.innerHTML = "";
 
     state.db.lockers.forEach((locker) => {
       const activeCount = getActiveOrdersForLocker(locker.id).length;
       const freeCount = Math.max(0, (locker.boxCount || 6) - activeCount);
-      const isSelected = state.selectedLockerId === locker.id;
-      const smNames = locker.availableSupermarketIds
-        .map((id) => {
-          const sm = state.db.supermarkets.find((s) => s.id === id);
-          return sm ? sm.name.split(" ")[0] : id;
-        })
-        .join("・");
+      const isSelected = locker.id === state.selectedLockerId;
+      const smCount = locker.availableSupermarketIds.length;
 
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `choice-card${isSelected ? " is-selected" : ""}`;
+      btn.className = `locker-choice-btn${isSelected ? " is-selected" : ""}`;
       btn.innerHTML = `
-        <div class="choice-top">
-          <span class="badge badge-green">${escapeHtml(locker.id)}</span>
-          <span class="badge ${freeCount > 0 ? "badge-blue" : "badge-amber"} tabular-nums">
-            空き Box ${freeCount} / ${locker.boxCount}
-          </span>
+        <div>
+          <div class="locker-choice-title">${escapeHtml(locker.name)}</div>
+          <div class="locker-choice-addr">${escapeHtml(locker.address)}</div>
+          <div class="locker-choice-meta tabular-nums">
+            <span class="badge badge-gray">${escapeHtml(locker.id)}</span>
+            <span class="badge ${freeCount > 0 ? "badge-green" : "badge-amber"}">空き ${freeCount}/${locker.boxCount}</span>
+            <span class="badge badge-gray">対応スーパー ${smCount}店舗</span>
+          </div>
         </div>
-        <h3 class="choice-title">📍 ${escapeHtml(locker.name)}</h3>
-        <p class="choice-meta">${escapeHtml(locker.address)}</p>
-        <div class="choice-footer">
-          <span>対応スーパー：${escapeHtml(smNames)}</span>
-          <span>選ぶ →</span>
-        </div>
+        ${isSelected ? `<span class="store-check" aria-label="選択中">✓</span>` : ""}
       `;
+
       btn.addEventListener("click", () => {
-        if (state.selectedLockerId !== locker.id) {
-          state.selectedLockerId = locker.id;
-          state.selectedSupermarketId = null;
-          state.cart = {};
-        }
-        goToStep(2);
+        selectLocker(locker.id);
+        closeSheet(els.lockerSheet);
       });
-      els.lockerList.appendChild(btn);
+
+      els.lockerChoiceList.appendChild(btn);
     });
   }
 
-  function renderSupermarkets() {
+  function renderSupermarketStrip() {
     const locker = getSelectedLocker();
-    if (!locker) {
-      goToStep(1);
-      return;
-    }
+    const stores = getCompatibleSupermarkets(locker);
+    els.storesCountHint.textContent = `${stores.length}店舗が配達可能`;
+    els.supermarketStrip.innerHTML = "";
 
-    els.step2LockerLabel.textContent = `${locker.id}: ${locker.name}`;
-    els.supermarketList.innerHTML = "";
-
-    const availableSupermarkets = state.db.supermarkets.filter((sm) =>
-      locker.availableSupermarketIds.includes(sm.id)
-    );
-
-    availableSupermarkets.forEach((sm) => {
-      const productCount = getProductsForSupermarket(sm.id).filter((p) => p.inStock).length;
-      const isSelected = state.selectedSupermarketId === sm.id;
-
+    stores.forEach((sm) => {
+      const isSelected = sm.id === state.selectedSupermarketId;
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `choice-card${isSelected ? " is-selected" : ""}`;
+      btn.role = "option";
+      btn.setAttribute("aria-selected", String(isSelected));
+      btn.className = `store-chip-card${isSelected ? " is-selected" : ""}`;
       btn.innerHTML = `
-        <div class="choice-top">
-          <span class="badge badge-green">🏪 ${escapeHtml(sm.area)}</span>
-          <span class="badge badge-amber tabular-nums">配送料 ${formatYen(sm.deliveryFee)}</span>
+        <div class="store-chip-top">
+          <span class="store-chip-name">${escapeHtml(sm.name)}</span>
+          ${isSelected ? `<span class="store-check" aria-hidden="true">✓</span>` : ""}
         </div>
-        <h3 class="choice-title">${escapeHtml(sm.name)}</h3>
-        <p class="choice-meta">${escapeHtml(sm.description)}</p>
-        <div class="choice-footer">
-          <span class="tabular-nums">取扱商品 ${productCount}品目</span>
-          <span>商品を見る →</span>
-        </div>
+        <span class="store-chip-meta">${escapeHtml(sm.area)}</span>
+        <span class="store-chip-fee tabular-nums">配送料 ${formatYen(sm.deliveryFee)}</span>
       `;
-      btn.addEventListener("click", () => {
-        if (state.selectedSupermarketId !== sm.id) {
-          state.selectedSupermarketId = sm.id;
-          state.selectedCategory = "すべて";
-          state.cart = {};
-        }
-        goToStep(3);
-      });
-      els.supermarketList.appendChild(btn);
+      btn.addEventListener("click", () => selectSupermarket(sm.id));
+      els.supermarketStrip.appendChild(btn);
     });
+
+    const activeStore = getSelectedSupermarket();
+    els.activeStoreFeeHint.textContent = activeStore
+      ? `配送料 ${formatYen(activeStore.deliveryFee)}・上限 ${formatKg(state.maxPayloadG, 1)}kg`
+      : `上限 ${formatKg(state.maxPayloadG, 1)}kg`;
   }
 
-  function renderCatalogStep() {
-    const locker = getSelectedLocker();
-    const sm = getSelectedSupermarket();
-    if (!locker || !sm) {
-      goToStep(1);
-      return;
-    }
-
-    els.step3ContextLabel.textContent = `${locker.name} ／ ${sm.name}`;
-    renderCategoryPills();
-    renderProducts();
-    renderCartAndPayload();
-  }
-
-  function renderCategoryPills() {
+  function renderCategoryTabs() {
     const products = getProductsForSupermarket(state.selectedSupermarketId);
     const categories = ["すべて", ...new Set(products.map((p) => p.category))];
+    els.categoryTabs.innerHTML = "";
 
-    els.categoryBar.innerHTML = "";
     categories.forEach((cat) => {
+      const isActive = state.selectedCategory === cat;
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `cat-pill${state.selectedCategory === cat ? " is-active" : ""}`;
+      btn.role = "tab";
+      btn.setAttribute("aria-selected", String(isActive));
+      btn.className = `cat-pill${isActive ? " is-active" : ""}`;
       btn.textContent = cat;
       btn.addEventListener("click", () => {
         state.selectedCategory = cat;
-        renderCategoryPills();
-        renderProducts();
+        renderCategoryTabs();
+        renderProductList();
       });
-      els.categoryBar.appendChild(btn);
+      els.categoryTabs.appendChild(btn);
     });
   }
 
-  function renderProducts() {
+  function updateProductQuantity(productId, delta) {
+    const current = Number(state.cart[productId] || 0);
+    const next = Math.max(0, current + delta);
+    if (next === 0) {
+      delete state.cart[productId];
+    } else {
+      state.cart[productId] = next;
+    }
+    renderProductList();
+    renderFloatingCart();
+    if (!els.checkoutSheet.hidden) {
+      renderCheckoutSheet();
+    }
+  }
+
+  function renderProductList() {
     const allProducts = getProductsForSupermarket(state.selectedSupermarketId);
     const filtered =
       state.selectedCategory === "すべて"
         ? allProducts
         : allProducts.filter((p) => p.category === state.selectedCategory);
 
-    els.productGrid.innerHTML = "";
+    els.productList.innerHTML = "";
 
     filtered.forEach((product) => {
       const qty = Number(state.cart[product.id] || 0);
-      const card = document.createElement("article");
-      card.className = `product-card${qty > 0 ? " in-cart" : ""}${!product.inStock ? " is-soldout" : ""}`;
+      const row = document.createElement("article");
+      row.className = `product-row${!product.inStock ? " is-soldout" : ""}`;
 
-      card.innerHTML = `
-        <div class="product-emoji" aria-hidden="true">${escapeHtml(product.emoji)}</div>
-        <div class="product-body">
-          <div class="product-cat-row">
-            <span class="badge badge-gray">${escapeHtml(product.category)}</span>
-            ${!product.inStock ? `<span class="badge badge-amber">売切れ</span>` : ""}
+      let actionHtml = "";
+      if (!product.inStock) {
+        actionHtml = `<span class="badge badge-gray">売切れ</span>`;
+      } else if (qty === 0) {
+        actionHtml = `
+          <button type="button" class="btn-add-pill btn-add-item" aria-label="${escapeHtml(product.name)}をカートに追加">
+            ＋ 追加
+          </button>
+        `;
+      } else {
+        actionHtml = `
+          <div class="qty-stepper" aria-label="${escapeHtml(product.name)}の数量">
+            <button type="button" class="stepper-btn btn-minus-item" aria-label="1つ減らす">−</button>
+            <span class="stepper-count tabular-nums">${qty}</span>
+            <button type="button" class="stepper-btn is-plus btn-plus-item" aria-label="1つ増やす">＋</button>
           </div>
-          <h3 class="product-name">${escapeHtml(product.name)}</h3>
-          <div class="product-specs tabular-nums">
-            <span class="product-price">${formatYen(product.price)}</span>
-            <span class="product-weight">重さ ${formatWeight(product.weightG)}</span>
+        `;
+      }
+
+      row.innerHTML = `
+        <div class="product-thumb" aria-hidden="true">${escapeHtml(product.emoji)}</div>
+        <div class="product-info">
+          <h3 class="product-title">${escapeHtml(product.name)}</h3>
+          <div class="product-sub tabular-nums">
+            <span>${formatWeight(product.weightG)}</span>
+            <span>·</span>
+            <span>${escapeHtml(product.category)}</span>
           </div>
-          <div class="qty-controls">
-            <button type="button" class="qty-btn is-minus" aria-label="${escapeHtml(product.name)}を1つ減らす" ${
-              !product.inStock || qty <= 0 ? "disabled" : ""
-            }>−</button>
-            <span class="qty-value tabular-nums">${qty}</span>
-            <button type="button" class="qty-btn is-plus" aria-label="${escapeHtml(product.name)}を1つ追加" ${
-              !product.inStock ? "disabled" : ""
-            }>＋</button>
+          <div class="product-price tabular-nums">
+            ${formatYen(product.price)}<span class="product-price-tax">税込</span>
           </div>
         </div>
+        <div class="product-action">${actionHtml}</div>
       `;
 
-      const minusBtn = card.querySelector(".is-minus");
-      const plusBtn = card.querySelector(".is-plus");
+      const addBtn = row.querySelector(".btn-add-item");
+      if (addBtn) {
+        addBtn.addEventListener("click", () => updateProductQuantity(product.id, 1));
+      }
+      const minusBtn = row.querySelector(".btn-minus-item");
+      if (minusBtn) {
+        minusBtn.addEventListener("click", () => updateProductQuantity(product.id, -1));
+      }
+      const plusBtn = row.querySelector(".btn-plus-item");
+      if (plusBtn) {
+        plusBtn.addEventListener("click", () => updateProductQuantity(product.id, 1));
+      }
 
-      minusBtn.addEventListener("click", () => {
-        if (qty > 0) {
-          state.cart[product.id] = qty - 1;
-          if (state.cart[product.id] <= 0) delete state.cart[product.id];
-          renderProducts();
-          renderCartAndPayload();
-        }
-      });
-
-      plusBtn.addEventListener("click", () => {
-        if (!product.inStock) return;
-        state.cart[product.id] = qty + 1;
-        renderProducts();
-        renderCartAndPayload();
-      });
-
-      els.productGrid.appendChild(card);
+      els.productList.appendChild(row);
     });
   }
 
-  function renderCartAndPayload() {
+  function renderFloatingCart() {
+    const metrics = calculateCartMetrics();
+    const isTicketOpen = !els.viewTicket.hidden;
+
+    if (metrics.totalCount === 0 || isTicketOpen) {
+      els.floatingCartWrap.hidden = true;
+      return;
+    }
+
+    const maxG = state.maxPayloadG;
+    const pct = Math.min(100, Math.round((metrics.totalWeightG / maxG) * 100));
+    const isOver = metrics.totalWeightG > maxG;
+
+    els.floatingCartWrap.hidden = false;
+    els.btnOpenCheckout.classList.toggle("is-over", isOver);
+    els.cartBarCount.textContent = String(metrics.totalCount);
+    els.cartBarWeight.textContent = isOver
+      ? `⚠️ ${formatKg(metrics.totalWeightG, 1)} / ${formatKg(maxG, 1)}kg 超過`
+      : `${formatKg(metrics.totalWeightG, 1)} / ${formatKg(maxG, 1)}kg`;
+    els.cartBarFill.style.width = `${pct}%`;
+    els.cartBarTotal.textContent = formatYen(metrics.grandTotal);
+  }
+
+  /* --------------------------------------------------------------------------
+     Checkout Bottom Sheet
+     -------------------------------------------------------------------------- */
+  function renderCheckoutSheet() {
+    const locker = getSelectedLocker();
+    const sm = getSelectedSupermarket();
     const metrics = calculateCartMetrics();
     const maxG = state.maxPayloadG;
     const pct = Math.round((metrics.totalWeightG / maxG) * 100);
@@ -622,42 +651,58 @@
     const isOver = metrics.totalWeightG > maxG;
     const isWarning = !isOver && pct >= 80;
 
-    // Payload meter
-    els.payloadNumbers.textContent = `${metrics.totalWeightG.toLocaleString("ja-JP")} g / ${maxG.toLocaleString("ja-JP")} g (${pct}%)`;
-    els.payloadFill.style.width = `${visualPct}%`;
-    els.payloadProgressbar.setAttribute("aria-valuenow", String(metrics.totalWeightG));
-    els.payloadProgressbar.setAttribute("aria-valuemax", String(maxG));
-
-    els.payloadCard.classList.toggle("is-over", isOver);
-    els.payloadCard.classList.toggle("is-warning", isWarning);
-    els.payloadWarning.hidden = !isOver;
-
-    // Cart list
-    els.cartItemCount.textContent = String(metrics.totalCount);
-    els.btnClearCart.hidden = metrics.totalCount === 0;
-
-    if (metrics.items.length === 0) {
-      els.cartItemsList.innerHTML = `<li class="cart-item-row" style="color: var(--text-muted); border: 0;">まだ商品が選択されていません。上のリストから「＋」で追加してください。</li>`;
-    } else {
-      els.cartItemsList.innerHTML = metrics.items
-        .map(
-          (item) => `
-            <li class="cart-item-row tabular-nums">
-              <span>${escapeHtml(item.emoji)} ${escapeHtml(item.name)} × ${item.qty}</span>
-              <strong>${formatYen(item.price * item.qty)}</strong>
-            </li>
-          `
-        )
-        .join("");
+    if (metrics.totalCount === 0) {
+      closeSheet(els.checkoutSheet);
+      return;
     }
 
-    els.cartSubtotal.textContent = formatYen(metrics.subtotal);
-    els.cartDeliveryFee.textContent = metrics.totalCount > 0 ? formatYen(metrics.deliveryFee) : "0円";
-    els.cartGrandTotal.textContent = formatYen(metrics.grandTotal);
+    els.checkoutLockerLabel.textContent = locker ? `${locker.name}（${locker.id}）` : "-";
+    els.checkoutStoreLabel.textContent = sm ? sm.name : "-";
 
+    els.checkoutWeightBox.classList.toggle("is-over", isOver);
+    els.checkoutWeightBox.classList.toggle("is-warning", isWarning);
+    els.checkoutWeightNumbers.textContent = `${formatKg(metrics.totalWeightG, 2)} / ${formatKg(maxG, 2)} kg (${pct}%)`;
+    els.checkoutWeightFill.style.width = `${visualPct}%`;
+    els.checkoutWeightProgressbar.setAttribute("aria-valuenow", String(metrics.totalWeightG));
+    els.checkoutWeightWarning.hidden = !isOver;
+
+    els.checkoutItemCount.textContent = String(metrics.totalCount);
+    els.checkoutItemsList.innerHTML = "";
+
+    metrics.items.forEach((item) => {
+      const li = document.createElement("li");
+      li.className = "checkout-item";
+      li.innerHTML = `
+        <div style="min-width: 0; flex: 1;">
+          <div style="font-weight: 700; color: var(--text-main);">${escapeHtml(item.emoji)} ${escapeHtml(item.name)}</div>
+          <div style="font-size: 0.78rem; color: var(--text-muted);" class="tabular-nums">
+            ${formatWeight(item.weightG * item.qty)} · ${formatYen(item.price * item.qty)}
+          </div>
+        </div>
+        <div class="qty-stepper">
+          <button type="button" class="stepper-btn btn-sheet-minus" aria-label="1つ減らす">−</button>
+          <span class="stepper-count tabular-nums">${item.qty}</span>
+          <button type="button" class="stepper-btn is-plus btn-sheet-plus" aria-label="1つ増やす">＋</button>
+        </div>
+      `;
+      li.querySelector(".btn-sheet-minus").addEventListener("click", () =>
+        updateProductQuantity(item.id, -1)
+      );
+      li.querySelector(".btn-sheet-plus").addEventListener("click", () =>
+        updateProductQuantity(item.id, 1)
+      );
+      els.checkoutItemsList.appendChild(li);
+    });
+
+    els.checkoutSubtotal.textContent = formatYen(metrics.subtotal);
+    els.checkoutDeliveryFee.textContent = formatYen(metrics.deliveryFee);
+    els.checkoutGrandTotal.textContent = formatYen(metrics.grandTotal);
     els.btnConfirmOrder.disabled = metrics.totalCount === 0 || isOver;
   }
 
+  /* --------------------------------------------------------------------------
+     Order Confirmation & Digital Ticket Screen
+     -------------------------------------------------------------------------- */
   function confirmOrder() {
     const locker = getSelectedLocker();
     const sm = getSelectedSupermarket();
@@ -693,72 +738,77 @@
     const orders = loadOrders();
     orders.unshift(order);
     saveOrders(orders);
-    updateHistoryCountBadge();
+    updateHistoryBadge();
 
     state.latestOrder = order;
     state.cart = {};
 
-    if (allocation.wasFull) {
-      showToast(`全Box使用中のためデモ用に Box #${order.box} を割り当てました`);
-    } else {
-      showToast(`注文確定！Box #${order.box} の開錠QRコードを発行しました`);
-    }
+    closeSheet(els.checkoutSheet);
+    showTicketView(order);
 
-    goToStep(4);
+    if (allocation.wasFull) {
+      showToast(`全Box使用中のため ${formatBoxCode(order.box)} を割り当てました`);
+    } else {
+      showToast(`注文完了！${formatBoxCode(order.box)} のQRコードを発行しました`);
+    }
   }
 
-  function renderOrderTicket() {
-    const order = state.latestOrder;
-    if (!order) {
-      goToStep(1);
-      return;
-    }
+  function showTicketView(order) {
+    els.viewShop.hidden = true;
+    els.floatingCartWrap.hidden = true;
+    els.viewTicket.hidden = false;
 
-    els.qrBoxNumber.textContent = `Box #${order.box}`;
-    els.qrPinCode.textContent = formatPin(order.pin);
-    els.qrOrderId.textContent = order.oid;
-    els.qrLockerInfo.textContent = `${order.lid}: ${order.lockerName}（${order.lockerAddress}）`;
-    els.qrSupermarketName.textContent = order.sm;
-    els.qrItemsSummary.textContent = `${order.cnt}点（${order.items.map((i) => `${i.name}×${i.qty}`).join("、")}）`;
-    els.qrTotalSummary.textContent = `${formatYen(order.totalPrice)} ／ ${formatWeight(order.totalWeightG)}`;
-    if (els.btnGoStoreTest) {
-      els.btnGoStoreTest.href = `./store.html?store=${encodeURIComponent(order.smId)}`;
-    }
+    els.ticketLockerName.textContent = `${order.lockerName}（${order.lid}）`;
+    els.ticketBoxBadge.textContent = formatBoxCode(order.box);
+    els.ticketPinCode.textContent = formatPin(order.pin);
+    els.ticketOrderId.textContent = order.oid;
+    els.ticketSupermarketName.textContent = order.sm;
+    els.ticketItemsSummary.textContent = `${order.cnt}点（${formatWeight(order.totalWeightG)}）`;
+    els.ticketTotalSummary.textContent = formatYen(order.totalPrice);
     els.btnGoLockerTest.href = `./locker.html?locker=${encodeURIComponent(order.lid)}`;
+    els.btnGoStoreTest.href = `./store.html?store=${encodeURIComponent(order.smId)}`;
 
-    const qrString = buildQrPayloadString(order);
-    renderQrToCanvas(els.orderQrCanvas, qrString);
+    renderQrToCanvas(els.orderQrCanvas, buildQrPayloadString(order), 210);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function showShopView() {
+    els.viewTicket.hidden = true;
+    els.viewShop.hidden = false;
+    renderProductList();
+    renderFloatingCart();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   /* --------------------------------------------------------------------------
-     Order History Rendering & Modal
+     Order History Sheet & QR Re-display Modal
      -------------------------------------------------------------------------- */
   function getOrderStatusBadge(order, usedTokens) {
     if (order.status === "completed" || usedTokens[order.tk]) {
-      return { label: "✅ 受取済", className: "badge-gray" };
+      return { label: "受取済", className: "badge-gray" };
     }
     if (order.status === "stored") {
-      return { label: "📦 荷物格納中", className: "badge-blue" };
+      return { label: "受取可能", className: "badge-green" };
     }
     if (order.status === "delivering") {
-      return { label: "🚁 ドローン飛行中", className: "badge-amber" };
+      return { label: "飛行中", className: "badge-sky" };
     }
-    return { label: "🏪 スーパー積み込み待ち", className: "badge-amber" };
+    return { label: "準備中", className: "badge-amber" };
   }
 
-  function renderHistory() {
+  function renderHistorySheet() {
     const orders = loadOrders();
     const usedTokens = loadUsedTokens();
-    updateHistoryCountBadge();
+    updateHistoryBadge();
 
     els.btnClearHistory.hidden = orders.length === 0;
 
     if (orders.length === 0) {
       els.historyList.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-state-icon" aria-hidden="true">📭</div>
-          <p><strong>注文履歴はまだありません</strong></p>
-          <p>「新しく注文する」タブから商品を注文すると、ここに開錠QRコードが保存されます。</p>
+        <div style="text-align: center; padding: 2rem 0.5rem; color: var(--text-muted);">
+          <div style="font-size: 2rem; margin-bottom: 0.35rem;">📭</div>
+          <p style="margin: 0; font-weight: 700; color: var(--text-main);">注文履歴はまだありません</p>
+          <p style="margin: 0.25rem 0 0; font-size: 0.82rem;">注文を確定すると、ここからいつでも開錠QRコードを再表示できます。</p>
         </div>
       `;
       return;
@@ -772,75 +822,90 @@
       card.className = "history-card";
       card.innerHTML = `
         <div class="history-top">
-          <span class="badge ${badge.className}">${badge.label}</span>
-          <span class="badge badge-green tabular-nums">${escapeHtml(order.lid)} / Box #${order.box}</span>
-          <span style="font-size:0.86rem; color:var(--text-muted); margin-left:auto;" class="tabular-nums">${escapeHtml(formatDateTime(order.createdAt))}</span>
+          <div style="display:flex; align-items:center; gap:0.35rem;">
+            <span class="badge ${badge.className}">${badge.label}</span>
+            <span class="badge badge-green tabular-nums">${formatBoxCode(order.box)}</span>
+          </div>
+          <span style="font-size: 0.76rem; color: var(--text-muted);" class="tabular-nums">${escapeHtml(formatDateTime(order.createdAt))}</span>
         </div>
         <div>
-          <strong style="font-size:1.08rem;">${escapeHtml(order.lockerName)}</strong>
-          <div style="font-size:0.94rem; color:var(--text-sub); margin-top:0.15rem;">
-            ${escapeHtml(order.sm)} ／ ${order.cnt}点 ／ <span class="tabular-nums">${formatYen(order.totalPrice)}</span>
-          </div>
-          <div style="font-size:0.86rem; color:var(--text-muted); margin-top:0.15rem;" class="tabular-nums">
-            注文ID: ${escapeHtml(order.oid)} ／ 予備PIN: <strong>${formatPin(order.pin)}</strong>
+          <div style="font-weight: 800; font-size: 0.94rem; color: var(--text-main);">${escapeHtml(order.lockerName)}</div>
+          <div style="font-size: 0.82rem; color: var(--text-sub);" class="tabular-nums">
+            ${escapeHtml(order.sm)} · ${order.cnt}点 · ${formatYen(order.totalPrice)}
           </div>
         </div>
         <div class="history-actions">
-          <button type="button" class="btn btn-primary btn-sm btn-open-qr">📱 QRコードを再表示</button>
-          <a class="btn btn-secondary btn-sm" href="./locker.html?locker=${encodeURIComponent(order.lid)}">📦 ロッカー画面へ</a>
+          <button type="button" class="btn btn-soft btn-sm btn-open-qr" style="flex: 1;">QRを表示</button>
+          <a class="btn btn-secondary btn-sm" href="./locker.html?locker=${encodeURIComponent(order.lid)}">ロッカーへ</a>
         </div>
       `;
-
       card.querySelector(".btn-open-qr").addEventListener("click", () => {
+        closeSheet(els.historySheet);
         openHistoryQrModal(order);
       });
-
       els.historyList.appendChild(card);
     });
   }
 
   function openHistoryQrModal(order) {
     state.modalOrder = order;
-    els.modalHistoryBox.textContent = `Box #${order.box}`;
-    els.modalHistoryLocker.textContent = `${order.lid}: ${order.lockerName}`;
+    els.modalHistoryBox.textContent = formatBoxCode(order.box);
+    els.modalHistoryLocker.textContent = `${order.lockerName}（${order.lid}）`;
     els.modalHistoryPin.textContent = formatPin(order.pin);
     els.modalHistoryOid.textContent = order.oid;
     els.modalHistorySm.textContent = order.sm;
-    els.modalHistorySummary.textContent = `${order.cnt}点 ／ ${formatYen(order.totalPrice)}`;
+    els.modalHistorySummary.textContent = `${order.cnt}点 · ${formatYen(order.totalPrice)}`;
     els.btnModalGoLocker.href = `./locker.html?locker=${encodeURIComponent(order.lid)}`;
 
     els.historyQrModal.hidden = false;
-    renderQrToCanvas(els.historyQrCanvas, buildQrPayloadString(order));
+    renderQrToCanvas(els.historyQrCanvas, buildQrPayloadString(order), 196);
   }
 
-  function closeHistoryQrModal() {
-    els.historyQrModal.hidden = true;
-    state.modalOrder = null;
+  /* --------------------------------------------------------------------------
+     Sheet & Modal Helpers
+     -------------------------------------------------------------------------- */
+  function openSheet(backdropEl) {
+    backdropEl.hidden = false;
+  }
+
+  function closeSheet(backdropEl) {
+    backdropEl.hidden = true;
   }
 
   /* --------------------------------------------------------------------------
      Event Listeners & Initialization
      -------------------------------------------------------------------------- */
   function bindEvents() {
-    els.tabNewOrder.addEventListener("click", () => switchTab("new"));
-    els.tabHistory.addEventListener("click", () => switchTab("history"));
-
-    els.stepperBtns.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const targetStep = Number(btn.dataset.step);
-        if (targetStep < state.currentStep && state.currentStep < 4) {
-          goToStep(targetStep);
-        }
-      });
+    els.appLogoHome.addEventListener("click", (e) => {
+      if (!els.viewTicket.hidden) {
+        e.preventDefault();
+        showShopView();
+      }
     });
 
-    els.btnBackToStep1.addEventListener("click", () => goToStep(1));
-    els.btnBackToStep2.addEventListener("click", () => goToStep(2));
+    els.btnOpenLockerSheet.addEventListener("click", () => {
+      renderLockerSheetList();
+      openSheet(els.lockerSheet);
+    });
+    els.btnCloseLockerSheet.addEventListener("click", () => closeSheet(els.lockerSheet));
+    els.lockerSheet.addEventListener("click", (e) => {
+      if (e.target === els.lockerSheet) closeSheet(els.lockerSheet);
+    });
+
+    els.btnOpenCheckout.addEventListener("click", () => {
+      renderCheckoutSheet();
+      openSheet(els.checkoutSheet);
+    });
+    els.btnCloseCheckoutSheet.addEventListener("click", () => closeSheet(els.checkoutSheet));
+    els.checkoutSheet.addEventListener("click", (e) => {
+      if (e.target === els.checkoutSheet) closeSheet(els.checkoutSheet);
+    });
 
     els.btnClearCart.addEventListener("click", () => {
       state.cart = {};
-      renderProducts();
-      renderCartAndPayload();
+      closeSheet(els.checkoutSheet);
+      renderProductList();
+      renderFloatingCart();
       showToast("カートを空にしました");
     });
 
@@ -857,18 +922,23 @@
     });
 
     els.btnStartNewOrder.addEventListener("click", () => {
-      state.selectedSupermarketId = null;
-      state.cart = {};
       state.latestOrder = null;
-      goToStep(1);
+      showShopView();
+    });
+
+    els.btnOpenHistory.addEventListener("click", () => {
+      renderHistorySheet();
+      openSheet(els.historySheet);
+    });
+    els.btnCloseHistorySheet.addEventListener("click", () => closeSheet(els.historySheet));
+    els.historySheet.addEventListener("click", (e) => {
+      if (e.target === els.historySheet) closeSheet(els.historySheet);
     });
 
     els.btnClearHistory.addEventListener("click", () => {
-      if (!window.confirm("このブラウザに保存された注文履歴をすべて削除しますか？")) {
-        return;
-      }
+      if (!window.confirm("保存された注文履歴をすべて削除しますか？")) return;
       saveOrders([]);
-      renderHistory();
+      renderHistorySheet();
       showToast("注文履歴を削除しました");
     });
 
@@ -876,32 +946,32 @@
       if (!state.modalOrder) return;
       downloadCanvasPng(els.historyQrCanvas, `qr_${state.modalOrder.oid}.png`);
     });
-
     els.btnModalCopyQr.addEventListener("click", () => {
       if (!state.modalOrder) return;
       copyTextToClipboard(buildQrPayloadString(state.modalOrder));
     });
-
-    els.btnCloseHistoryModal.addEventListener("click", closeHistoryQrModal);
+    els.btnCloseHistoryModal.addEventListener("click", () => {
+      els.historyQrModal.hidden = true;
+      state.modalOrder = null;
+    });
     els.historyQrModal.addEventListener("click", (e) => {
       if (e.target === els.historyQrModal) {
-        closeHistoryQrModal();
+        els.historyQrModal.hidden = true;
+        state.modalOrder = null;
       }
     });
 
     window.addEventListener("storage", () => {
-      updateHistoryCountBadge();
-      if (state.currentTab === "history") {
-        renderHistory();
-      } else if (state.currentStep === 1) {
-        renderLockers();
+      updateHistoryBadge();
+      if (!els.historySheet.hidden) {
+        renderHistorySheet();
       }
     });
   }
 
   async function init() {
     bindEvents();
-    updateHistoryCountBadge();
+    updateHistoryBadge();
 
     try {
       const response = await fetch("./data/db.json");
@@ -910,7 +980,11 @@
       }
       state.db = await response.json();
       state.maxPayloadG = Number(state.db.maxPayloadG) || DEFAULT_MAX_PAYLOAD_G;
-      goToStep(1);
+
+      // Auto-select first locker & first compatible store for immediate modern delivery UX
+      if (state.db.lockers && state.db.lockers.length > 0) {
+        selectLocker(state.db.lockers[0].id, true);
+      }
     } catch (err) {
       console.error("Failed to load ./data/db.json:", err);
       showGlobalError(

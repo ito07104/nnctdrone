@@ -472,12 +472,12 @@
       return { label: "📥 注文受付・積み込み待ち", className: "badge-amber" };
     }
     if (effStatus === "delivering") {
-      return { label: "🚁 ドローン飛行中", className: "badge-blue" };
+      return { label: "🚁 ドローン飛行中", className: "badge-sky" };
     }
     if (effStatus === "stored") {
-      return { label: "📦 ロッカー到着・格納済", className: "badge-blue" };
+      return { label: "📦 ロッカー到着・格納済", className: "badge-green" };
     }
-    return { label: "✅ お客様受取完了", className: "badge-green" };
+    return { label: "✅ お客様受取完了", className: "badge-gray" };
   }
 
   function calculateFlightProgress(order) {
@@ -559,10 +559,10 @@
 
     if (filtered.length === 0) {
       els.ordersList.innerHTML = `
-        <div class="card empty-state">
-          <div class="empty-state-icon" aria-hidden="true">🏪</div>
-          <p><strong>表示する注文はありません</strong></p>
-          <p>「🛒 ユーザー注文」画面から注文を行うか、上の「🧪 テスト注文を1件追加」ボタンで受注〜発射〜到着の流れをテストできます。</p>
+        <div class="empty-card">
+          <div class="empty-icon" aria-hidden="true">🏪</div>
+          <p style="margin:0 0 0.3rem;"><strong>表示する注文はありません</strong></p>
+          <p style="margin:0; font-size:0.86rem; color:var(--text-muted);">「注文画面」から注文を行うか、上の「🧪 テスト注文を追加」ボタンで受注〜発射〜到着の流れをテストできます。</p>
           <div style="margin-top: 1rem;">
             <a class="btn btn-primary btn-sm" href="./index.html">🛒 ユーザー注文画面を開く</a>
           </div>
@@ -578,6 +578,7 @@
       const badge = buildStatusBadge(effStatus);
       const items = Array.isArray(order.items) ? order.items : [];
       const flightPct = effStatus === "delivering" ? calculateFlightProgress(order) : 0;
+      const boxLabel = `BOX ${String(order.box).padStart(2, "0")}`;
 
       const card = document.createElement("article");
       card.className = `store-order-card status-${effStatus}`;
@@ -587,17 +588,17 @@
         <div class="store-order-head">
           <span class="badge ${badge.className}">${badge.label}</span>
           <span class="badge badge-gray">🏪 ${escapeHtml(order.sm)}</span>
-          <span style="font-size:0.86rem; color:var(--text-muted); margin-left:auto;" class="tabular-nums">
-            注文ID: <strong>${escapeHtml(order.oid)}</strong> ／ ${escapeHtml(formatDateTime(order.createdAt))}
+          <span style="font-size:0.82rem; color:var(--text-muted); margin-left:auto;" class="tabular-nums">
+            注文ID: <strong>${escapeHtml(order.oid)}</strong> · ${escapeHtml(formatDateTime(order.createdAt))}
           </span>
         </div>
 
         <div class="store-route-banner tabular-nums">
           <div>
-            <div class="route-main">📍 配送先：${escapeHtml(order.lid)}: ${escapeHtml(order.lockerName)}（Box #${order.box}）</div>
-            <div class="route-sub">合計 ${order.cnt}点 ／ 総重量 ${formatWeight(order.totalWeightG)} ／ 合計 ${formatYen(order.totalPrice)}</div>
+            <div class="route-main">📍 配送先：${escapeHtml(order.lockerName)}（${escapeHtml(order.lid)}）</div>
+            <div class="route-sub">合計 ${order.cnt}点 · 総重量 ${formatWeight(order.totalWeightG)} · 合計 ${formatYen(order.totalPrice)}</div>
           </div>
-          <span class="badge badge-green">Box #${order.box}</span>
+          <span class="badge badge-green">${boxLabel}</span>
         </div>
 
         <div class="packing-box">
@@ -610,7 +611,7 @@
                       (item) => `
                         <li class="packing-item">
                           <span>${escapeHtml(item.emoji || "📦")} ${escapeHtml(item.name)} × <strong>${item.qty}</strong></span>
-                          <span class="packing-meta">${formatWeight((item.weightG || 0) * item.qty)} ／ ${formatYen((item.price || 0) * item.qty)}</span>
+                          <span class="packing-meta">${formatWeight((item.weightG || 0) * item.qty)} · ${formatYen((item.price || 0) * item.qty)}</span>
                         </li>
                       `
                     )
@@ -641,7 +642,7 @@
         <div class="store-order-actions ${effStatus !== "pending" ? "is-row" : ""}">
           ${
             effStatus === "pending"
-              ? `<button type="button" class="btn btn-accent btn-lg btn-block btn-launch-drone">
+              ? `<button type="button" class="btn btn-primary btn-lg btn-block btn-launch-drone">
                   📦 積み荷作業終了・🚁 ドローン発射
                 </button>`
               : ""
@@ -655,8 +656,8 @@
           }
           ${
             effStatus === "stored"
-              ? `<span style="font-weight:700; color:var(--status-stored-text);">
-                  ✅ ロッカー Box #${order.box} に格納完了（お客様のQR開錠待ち）
+              ? `<span style="font-weight:700; color:var(--brand-text);">
+                  ✅ ロッカー ${boxLabel} に格納完了（お客様のQR開錠待ち）
                 </span>
                 <a class="btn btn-primary btn-sm" href="./locker.html?locker=${encodeURIComponent(order.lid)}">
                   📦 ロッカー端末で確認 →
@@ -665,8 +666,8 @@
           }
           ${
             effStatus === "completed"
-              ? `<span style="font-weight:700; color:var(--brand-primary);">
-                  🎉 お客様のお受け取りが完了しました（Box #${order.box} 空き）
+              ? `<span style="font-weight:700; color:var(--text-sub);">
+                  🎉 お客様のお受け取りが完了しました（${boxLabel} 空き）
                 </span>`
               : ""
           }

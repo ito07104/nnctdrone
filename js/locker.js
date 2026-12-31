@@ -1,5 +1,6 @@
 /* ==========================================================================
    信州ドローン宅配便 - スマートロッカー端末シミュレーター (js/locker.js)
+   ※ 既存のQRカメラ読取・scanFile・PIN/JSON照合・誤ロッカー/二重開錠ガード・3D開錠アニメ・Web Audio効果音をすべて維持
    ========================================================================== */
 
 (() => {
@@ -11,7 +12,6 @@
     SOUND_MUTED: "nagano_drone_sound_muted_v1"
   };
 
-  // Application State
   const state = {
     db: null,
     currentLockerId: null,
@@ -24,7 +24,6 @@
     audioCtx: null
   };
 
-  // DOM References
   const els = {
     globalError: document.getElementById("global-error"),
     lockerSelector: document.getElementById("locker-selector"),
@@ -80,12 +79,20 @@
       .replace(/'/g, "&#39;");
   }
 
+  function formatBoxNum(boxNum) {
+    return String(boxNum).padStart(2, "0");
+  }
+
+  function formatBoxLabel(boxNum) {
+    return `BOX ${formatBoxNum(boxNum)}`;
+  }
+
   function showToast(message) {
     const toast = document.createElement("div");
     toast.className = "toast";
     toast.textContent = message;
     els.toastContainer.appendChild(toast);
-    setTimeout(() => toast.remove(), 3000);
+    setTimeout(() => toast.remove(), 2800);
   }
 
   function showGlobalError(message) {
@@ -97,7 +104,7 @@
     const icons = {
       error: "⚠️",
       warning: "⚠️",
-      success: "✅",
+      success: "✓",
       info: "ℹ️"
     };
     els.scanFeedback.className = `alert alert-${type}`;
@@ -111,7 +118,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     Web Audio API Sound Effects (Unlock Chime / Drone Arrival / Error / Close)
+     Web Audio API Sound Effects
      -------------------------------------------------------------------------- */
   function getAudioContext() {
     if (state.isMuted) return null;
@@ -153,7 +160,6 @@
   }
 
   function playUnlockChime() {
-    // Pleasant 3-note ascending smart locker chime (C5 -> E5 -> G5 -> C6)
     playToneSequence(
       [
         { freq: 523.25, start: 0.0, duration: 0.22, gain: 0.18 },
@@ -216,7 +222,7 @@
   }
 
   function updateSoundToggleUI() {
-    els.btnSoundToggle.textContent = state.isMuted ? "🔇 ミュート中" : "🔊 効果音 ON";
+    els.btnSoundToggle.textContent = state.isMuted ? "🔇 ミュート" : "🔊 音ON";
     els.btnSoundToggle.setAttribute("aria-pressed", String(state.isMuted));
   }
 
@@ -260,7 +266,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     Data Lookups & Locker Rendering
+     Data Lookups & Locker Doors Rendering
      -------------------------------------------------------------------------- */
   function getLockerById(lockerId) {
     if (!state.db) return null;
@@ -335,8 +341,8 @@
       (o) => o.status === "pending" || o.status === "delivering"
     ).length;
     els.deliveringCountBadge.textContent = String(waitingArrivalCount);
+    els.deliveringCountBadge.hidden = waitingArrivalCount === 0;
 
-    // Map box number -> latest active order in that box
     const boxOrderMap = new Map();
     for (let i = activeOrders.length - 1; i >= 0; i -= 1) {
       const ord = activeOrders[i];
@@ -348,11 +354,12 @@
     for (let b = 1; b <= boxCount; b += 1) {
       const isOpen = Boolean(state.openBoxSession && Number(state.openBoxSession.box) === b);
       const localOrder = boxOrderMap.get(b) || null;
+      const boxCode = formatBoxNum(b);
 
       let stateClass = "state-empty";
       let ledClass = "led-empty";
       let statusLabel = "空き";
-      let metaText = "荷物は入っていません";
+      let metaText = "待機中";
       let parcelText = "";
 
       if (isOpen) {
@@ -364,19 +371,19 @@
       } else if (localOrder && localOrder.status === "stored") {
         stateClass = "state-stored";
         ledClass = "led-stored";
-        statusLabel = "荷物格納中";
+        statusLabel = "受取可能";
         metaText = `${localOrder.sm}（${localOrder.cnt}点）`;
         parcelText = "格納済み";
       } else if (localOrder && localOrder.status === "delivering") {
         stateClass = "state-delivering";
         ledClass = "led-delivering";
         statusLabel = "配達中";
-        metaText = `ドローン飛行中… ${localOrder.sm}`;
+        metaText = `飛行中 · ${localOrder.sm}`;
       } else if (localOrder && localOrder.status === "pending") {
         stateClass = "state-delivering";
         ledClass = "led-delivering";
         statusLabel = "準備中";
-        metaText = `スーパー積み込み待ち… ${localOrder.sm}`;
+        metaText = `積込待ち · ${localOrder.sm}`;
       }
 
       const unit = document.createElement("div");
@@ -384,7 +391,7 @@
       unit.dataset.box = String(b);
       unit.innerHTML = `
         <div class="locker-cavity" aria-hidden="${!isOpen}">
-          <span class="cavity-label tabular-nums">Box #${b}</span>
+          <span class="cavity-label tabular-nums">BOX ${boxCode}</span>
           ${
             isOpen || (localOrder && localOrder.status === "stored")
               ? `<div class="cavity-parcel">
@@ -395,12 +402,12 @@
           }
         </div>
         <div class="locker-door">
-          <div class="door-header">
-            <span class="box-number tabular-nums">Box #${b}</span>
+          <div class="door-top">
+            <span class="box-code tabular-nums">${boxCode}</span>
             <span class="led-dot ${ledClass}" aria-hidden="true"></span>
           </div>
           <div>
-            <span class="door-status-badge">${escapeHtml(statusLabel)}</span>
+            <span class="door-status-pill">${escapeHtml(statusLabel)}</span>
           </div>
           <div class="door-meta">${escapeHtml(metaText)}</div>
         </div>
@@ -437,18 +444,18 @@
     });
 
     if (arrivedCount === 0) {
-      showToast("配達中・準備中の注文はありません（別端末QRはそのまま読み取り可能です）");
+      showToast("配達中・準備中の注文はありません（別端末QRはそのまま開錠可能です）");
       return;
     }
 
     saveOrders(updated);
     renderLockerGrid();
     playArrivalChime();
-    showToast(`🚁 ドローンが到着しました！${arrivedCount}件の荷物を「荷物格納中」にしました`);
+    showToast(`🚁 ${arrivedCount}件の荷物を「受取可能」にしました`);
   }
 
   /* --------------------------------------------------------------------------
-     QR Verification & Unlock Flow
+     QR Verification & Unlock Flow (Preserved Identically)
      -------------------------------------------------------------------------- */
   function parseQrPayload(rawText) {
     if (!rawText || typeof rawText !== "string") {
@@ -506,19 +513,19 @@
   function processUnlockPayload(payload) {
     clearFeedback();
 
-    // 1. Check whether QR belongs to this locker terminal
+    // 1. Wrong Locker check
     if (payload.lid !== state.currentLockerId) {
       const targetLocker = getLockerById(payload.lid);
       const targetName = targetLocker ? targetLocker.name : payload.lid;
       playErrorBeep();
       showFeedback(
         "error",
-        `設置場所が異なります。この荷物は『${targetName}』のBox #${payload.box}宛てです`
+        `設置場所が異なります。この荷物は『${targetName}』の${formatBoxLabel(payload.box)}宛てです`
       );
       return false;
     }
 
-    // 2. Check duplicate / already-used token
+    // 2. Duplicate / Already Used Token check
     const usedTokens = loadUsedTokens();
     if (usedTokens[payload.tk]) {
       playErrorBeep();
@@ -526,7 +533,7 @@
       return false;
     }
 
-    // 3. Valid QR -> Record token as used immediately to block double-unlock
+    // 3. Valid QR -> Record token immediately & open target Box
     usedTokens[payload.tk] = {
       oid: payload.oid,
       lid: payload.lid,
@@ -535,7 +542,6 @@
     };
     saveUsedTokens(usedTokens);
 
-    // 4. Open the specific Box with 3D animation + Web Audio chime
     state.openBoxSession = {
       box: payload.box,
       payload
@@ -544,14 +550,16 @@
     renderLockerGrid();
     playUnlockChime();
 
-    // Scroll cabinet into view so user clearly sees the 3D swinging door
-    els.lockerCabinet.scrollIntoView({ behavior: "smooth", block: "center" });
+    // On mobile, bring the opening locker door into view
+    if (window.innerWidth < 940) {
+      els.lockerCabinet.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
 
-    // Show unlock completion modal shortly after door starts swinging open
     const locker = getCurrentLocker();
-    els.unlockModalBox.textContent = `Box #${payload.box}`;
-    els.unlockModalTitle.textContent = `Box #${payload.box} が開きました！`;
-    els.unlockDetailLocker.textContent = locker ? `${locker.id}: ${locker.name}` : payload.lid;
+    const boxLabel = formatBoxLabel(payload.box);
+    els.unlockModalBox.textContent = boxLabel;
+    els.unlockModalTitle.textContent = `${boxLabel} が開きました`;
+    els.unlockDetailLocker.textContent = locker ? `${locker.name}（${locker.id}）` : payload.lid;
     els.unlockDetailSm.textContent = payload.sm;
     els.unlockDetailOid.textContent = payload.oid;
     els.unlockDetailCnt.textContent = `${payload.cnt}点`;
@@ -583,7 +591,6 @@
     if (unlocked) {
       await stopCamera();
     } else {
-      // Allow scanning another QR after short cooldown
       setTimeout(() => {
         state.scanLocked = false;
       }, 1800);
@@ -595,7 +602,6 @@
     els.unlockModal.hidden = true;
 
     if (session) {
-      // Mark matching order in localStorage as completed if it exists
       const orders = loadOrders();
       let changed = false;
       const updated = orders.map((ord) => {
@@ -609,12 +615,12 @@
         saveOrders(updated);
       }
 
-      const closedBoxNum = session.box;
+      const closedBoxLabel = formatBoxLabel(session.box);
       state.openBoxSession = null;
       state.scanLocked = false;
       renderLockerGrid();
       playDoorCloseSound();
-      showFeedback("success", `Box #${closedBoxNum} の扉を閉め、お受け取りが完了しました。ご利用ありがとうございました！`);
+      showFeedback("success", `${closedBoxLabel} の扉を閉め、お受け取りが完了しました。`);
     } else {
       state.scanLocked = false;
     }
@@ -630,16 +636,15 @@
     if (typeof window.Html5Qrcode !== "function") {
       showFeedback(
         "error",
-        "QR読み取りライブラリ（html5-qrcode）の読み込みに失敗しました。通信環境を確認して再読み込みしてください。"
+        "QR読み取りライブラリ（html5-qrcode）の読み込みに失敗しました。再読み込みしてください。"
       );
       return;
     }
 
-    // Unlock audio context on user gesture so chime plays cleanly after camera scan
     getAudioContext();
 
     els.cameraStage.hidden = false;
-    els.cameraStatus.textContent = "カメラを起動しています…（カメラの使用許可を求められた場合は「許可」を押してください）";
+    els.cameraStatus.textContent = "カメラを起動しています…（許可を求められた場合は「許可」を押してください）";
     els.btnStartCamera.hidden = true;
     els.btnStopCamera.hidden = false;
 
@@ -647,7 +652,7 @@
       fps: 10,
       qrbox: (viewfinderWidth, viewfinderHeight) => {
         const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-        const boxSize = Math.max(180, Math.min(280, Math.floor(minEdge * 0.72)));
+        const boxSize = Math.max(170, Math.min(250, Math.floor(minEdge * 0.72)));
         return { width: boxSize, height: boxSize };
       },
       aspectRatio: 1.0
@@ -658,20 +663,14 @@
         state.html5QrCode = new window.Html5Qrcode("qr-reader");
       }
 
-      // First try rear camera (ideal for smartphones)
       try {
         await state.html5QrCode.start(
           { facingMode: "environment" },
           scanConfig,
-          (decodedText) => {
-            handleDecodedQrText(decodedText);
-          },
-          () => {
-            // Ignore per-frame decode misses
-          }
+          (decodedText) => handleDecodedQrText(decodedText),
+          () => {}
         );
       } catch (envErr) {
-        // Fallback for PC webcams or devices without an environment-facing constraint
         const cameras = await window.Html5Qrcode.getCameras();
         if (!cameras || cameras.length === 0) {
           throw envErr;
@@ -681,9 +680,7 @@
         await state.html5QrCode.start(
           preferred.id,
           scanConfig,
-          (decodedText) => {
-            handleDecodedQrText(decodedText);
-          },
+          (decodedText) => handleDecodedQrText(decodedText),
           () => {}
         );
       }
@@ -702,9 +699,9 @@
       if (!window.isSecureContext) {
         reason = "カメラ機能はHTTPS環境またはlocalhostでのみ利用できます。";
       } else if (err && /NotAllowedError|Permission/i.test(String(err))) {
-        reason = "カメラの使用が許可されませんでした。ブラウザ設定でカメラを許可するか、下の代替開錠をご利用ください。";
+        reason = "カメラの使用が許可されませんでした。下の「その他の受け取り方法」もご利用いただけます。";
       } else if (err && /NotFoundError|Requested device not found/i.test(String(err))) {
-        reason = "カメラが見つかりませんでした。下の「QR画像読取」「6桁PIN入力」「QRテキスト」をお試しください。";
+        reason = "カメラが見つかりませんでした。下の「その他の受け取り方法（QR画像・6桁PIN・テキスト）」をお試しください。";
       }
       showFeedback("warning", reason);
     }
@@ -726,7 +723,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     Fallback 1: QR Image File Upload (scanFile)
+     Fallbacks: QR Image / 6-digit PIN / QR JSON Text
      -------------------------------------------------------------------------- */
   async function handleFileUpload(event) {
     const file = event.target.files && event.target.files[0];
@@ -751,17 +748,14 @@
       await handleDecodedQrText(decodedText);
     } catch (err) {
       console.error("scanFile error:", err);
-      els.qrFileStatus.textContent = "QRコードを検出できませんでした。鮮明なQR画像を選択してください。";
+      els.qrFileStatus.textContent = "QRコードを検出できませんでした。鮮明な画像を選択してください。";
       playErrorBeep();
-      showFeedback("error", "選択した画像からQRコードを読み取れませんでした。注文画面の「QR画像を保存」で作成した画像をお試しください。");
+      showFeedback("error", "選択した画像からQRコードを読み取れませんでした。");
     } finally {
       event.target.value = "";
     }
   }
 
-  /* --------------------------------------------------------------------------
-     Fallback 2: 6-digit PIN Entry (Same-browser Orders)
-     -------------------------------------------------------------------------- */
   function handlePinSubmit(event) {
     event.preventDefault();
     clearFeedback();
@@ -781,7 +775,7 @@
       playErrorBeep();
       showFeedback(
         "error",
-        "該当するPINコードの注文がこのブラウザ内に見つかりません。別端末で注文した場合は「カメラ読取」または「QRテキスト」をご利用ください。"
+        "該当するPINコードの注文がこのブラウザ内に見つかりません。別端末の注文は「QRスキャン」または「QRテキスト」をご利用ください。"
       );
       return;
     }
@@ -802,9 +796,6 @@
     }
   }
 
-  /* --------------------------------------------------------------------------
-     Fallback 3: Direct QR JSON Text Paste
-     -------------------------------------------------------------------------- */
   async function handleQrTextSubmit(event) {
     event.preventDefault();
     getAudioContext();
@@ -820,9 +811,6 @@
     }
   }
 
-  /* --------------------------------------------------------------------------
-     Fallback Tabs Switching
-     -------------------------------------------------------------------------- */
   function switchFallbackTab(tabName) {
     els.fallbackTabs.forEach((btn) => {
       const active = btn.dataset.ftab === tabName;
@@ -855,7 +843,7 @@
     els.btnDroneArrive.addEventListener("click", triggerDroneArrival);
 
     els.btnResetUsedTokens.addEventListener("click", () => {
-      if (!window.confirm("開錠済み（使用済み）QRトークンの記録をリセットしますか？\n同じQRコードで再度開錠テストができるようになります。")) {
+      if (!window.confirm("開錠済み（使用済み）QRトークンの記録をリセットしますか？")) {
         return;
       }
       saveUsedTokens({});
@@ -877,7 +865,6 @@
 
     els.btnCompletePickup.addEventListener("click", completePickupAndCloseDoor);
 
-    // Sync locker visual automatically if orders are created in another tab of the same browser
     window.addEventListener("storage", () => {
       renderLockerGrid();
     });
@@ -900,7 +887,6 @@
       }
       state.db = await response.json();
 
-      // Determine initial locker from ?locker=L0X query param or default to first locker
       const params = new URLSearchParams(window.location.search);
       const requestedId = params.get("locker");
       const matched = requestedId ? getLockerById(requestedId) : null;
@@ -909,7 +895,6 @@
       renderLockerSelector();
       renderLockerGrid();
 
-      // Periodically finalize test flights whose ETA has elapsed
       setInterval(() => {
         if (syncArrivedFlights()) {
           renderLockerGrid();
