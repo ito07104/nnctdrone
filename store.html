@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>信州ドローン宅配便｜スーパー用 受注・発射端末</title>
+  <meta name="description" content="スーパー店舗スタッフ向けのドローン配送 受注確認・積み荷完了＆ドローン発射・配送状況モニター端末。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231c5c36'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E%F0%9F%8F%AA%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-identity" href="./index.html">
+        <div class="brand-mark" aria-hidden="true">🏪</div>
+        <div>
+          <p class="brand-title">信州ドローン宅配便</p>
+          <p class="brand-subtitle">スーパー用 受注・積み荷・ドローン発射端末</p>
+        </div>
+      </a>
+      <nav class="mode-nav" aria-label="画面切替">
+        <a class="mode-link" href="./index.html">🛒 ユーザー注文</a>
+        <a class="mode-link is-active" href="./store.html" aria-current="page">🏪 スーパー端末</a>
+        <a class="mode-link" href="./locker.html">📦 ロッカー端末</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <h1 class="sr-only">スーパー用端末：注文内容確認・ドローン積み荷完了発射・配送状況モニター</h1>
+
+    <div id="global-error" class="alert alert-error" hidden role="alert"></div>
+
+    <!-- Store Terminal Selector Bar -->
+    <section class="terminal-bar" aria-label="店舗切替バー">
+      <div class="terminal-top">
+        <div>
+          <span class="terminal-kicker">SUPERMARKET DISPATCH TERMINAL / スーパー受注・発射端末</span>
+        </div>
+        <button id="btn-sound-toggle" class="sound-toggle" type="button" aria-pressed="false">
+          🔊 通知音 ON
+        </button>
+      </div>
+      <div class="terminal-select-row">
+        <label for="store-selector" class="sr-only">表示するスーパーを選択</label>
+        <select id="store-selector" class="terminal-select"></select>
+        <p id="store-meta-text" class="terminal-address">🚁 テストモード：発射後、約2秒で自動到着・ロッカー格納</p>
+      </div>
+    </section>
+
+    <!-- Delivery Status KPI Summary -->
+    <section class="store-kpi-grid tabular-nums" aria-label="配送状況サマリー">
+      <button id="kpi-pending" type="button" class="kpi-card is-pending" data-filter="pending">
+        <span class="kpi-label">📥 積み込み待ち</span>
+        <span id="count-pending" class="kpi-value">0</span>
+      </button>
+      <button id="kpi-delivering" type="button" class="kpi-card is-flying" data-filter="active">
+        <span class="kpi-label">🚁 ドローン飛行中</span>
+        <span id="count-delivering" class="kpi-value">0</span>
+      </button>
+      <button id="kpi-stored" type="button" class="kpi-card is-stored" data-filter="active">
+        <span class="kpi-label">📦 ロッカー格納済</span>
+        <span id="count-stored" class="kpi-value">0</span>
+      </button>
+      <button id="kpi-completed" type="button" class="kpi-card is-completed" data-filter="completed">
+        <span class="kpi-label">✅ 受取完了</span>
+        <span id="count-completed" class="kpi-value">0</span>
+      </button>
+    </section>
+
+    <!-- Filter & Demo Controls Toolbar -->
+    <div class="store-toolbar">
+      <div id="status-filter-bar" class="category-bar" style="margin-bottom: 0;" role="tablist" aria-label="注文ステータス絞り込み">
+        <button type="button" class="cat-pill is-active" data-filter="all" role="tab" aria-selected="true">すべて</button>
+        <button type="button" class="cat-pill" data-filter="pending" role="tab" aria-selected="false">📥 積み込み待ち</button>
+        <button type="button" class="cat-pill" data-filter="active" role="tab" aria-selected="false">🚁 飛行中・格納済</button>
+        <button type="button" class="cat-pill" data-filter="completed" role="tab" aria-selected="false">✅ 受取完了</button>
+      </div>
+      <div class="drone-action-bar">
+        <button id="btn-create-test-order" class="btn btn-secondary btn-sm" type="button">
+          🧪 テスト注文を1件追加
+        </button>
+        <button id="btn-clear-completed" class="btn btn-danger-outline btn-sm" type="button" hidden>
+          🗑️ 受取完了を整理
+        </button>
+      </div>
+    </div>
+
+    <!-- Orders & Delivery Status List -->
+    <section aria-label="注文一覧および配送状況">
+      <div id="store-orders-list" class="store-orders-list"></div>
+    </section>
+  </main>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <footer class="site-footer">
+    長野県山間部 ドローン配送＆スマートロッカー開錠デモシステム（静的Webアプリ・GitHub Pages対応）
+  </footer>
+
+  <script src="./js/store.js"></script>
+</body>
+</html>

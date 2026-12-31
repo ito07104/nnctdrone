@@ -81,6 +81,7 @@
     qrSupermarketName: document.getElementById("qr-supermarket-name"),
     qrItemsSummary: document.getElementById("qr-items-summary"),
     qrTotalSummary: document.getElementById("qr-total-summary"),
+    btnGoStoreTest: document.getElementById("btn-go-store-test"),
     btnGoLockerTest: document.getElementById("btn-go-locker-test"),
     btnStartNewOrder: document.getElementById("btn-start-new-order"),
 
@@ -685,7 +686,7 @@
       deliveryFee: metrics.deliveryFee,
       totalPrice: metrics.grandTotal,
       totalWeightG: metrics.totalWeightG,
-      status: "delivering",
+      status: "pending",
       createdAt: new Date().toISOString()
     };
 
@@ -720,6 +721,9 @@
     els.qrSupermarketName.textContent = order.sm;
     els.qrItemsSummary.textContent = `${order.cnt}点（${order.items.map((i) => `${i.name}×${i.qty}`).join("、")}）`;
     els.qrTotalSummary.textContent = `${formatYen(order.totalPrice)} ／ ${formatWeight(order.totalWeightG)}`;
+    if (els.btnGoStoreTest) {
+      els.btnGoStoreTest.href = `./store.html?store=${encodeURIComponent(order.smId)}`;
+    }
     els.btnGoLockerTest.href = `./locker.html?locker=${encodeURIComponent(order.lid)}`;
 
     const qrString = buildQrPayloadString(order);
@@ -736,7 +740,10 @@
     if (order.status === "stored") {
       return { label: "📦 荷物格納中", className: "badge-blue" };
     }
-    return { label: "🚁 ドローン配達中", className: "badge-amber" };
+    if (order.status === "delivering") {
+      return { label: "🚁 ドローン飛行中", className: "badge-amber" };
+    }
+    return { label: "🏪 スーパー積み込み待ち", className: "badge-amber" };
   }
 
   function renderHistory() {

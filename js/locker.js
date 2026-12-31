@@ -297,14 +297,44 @@
     els.terminalAddress.textContent = current ? `📍 ${current.address}` : "";
   }
 
+  function syncArrivedFlights() {
+    const orders = loadOrders();
+    const usedTokens = loadUsedTokens();
+    const now = Date.now();
+    let changed = false;
+
+    const updated = orders.map((order) => {
+      if (order.status === "delivering" && !usedTokens[order.tk] && order.etaAt) {
+        const etaMs = new Date(order.etaAt).getTime();
+        if (etaMs > 0 && now >= etaMs) {
+          changed = true;
+          return {
+            ...order,
+            status: "stored",
+            arrivedAt: new Date(now).toISOString()
+          };
+        }
+      }
+      return order;
+    });
+
+    if (changed) {
+      saveOrders(updated);
+    }
+    return changed;
+  }
+
   function renderLockerGrid() {
+    syncArrivedFlights();
     const locker = getCurrentLocker();
     if (!locker) return;
 
     const boxCount = locker.boxCount || 6;
     const activeOrders = getOrdersForCurrentLocker();
-    const deliveringCount = activeOrders.filter((o) => o.status === "delivering").length;
-    els.deliveringCountBadge.textContent = String(deliveringCount);
+    const waitingArrivalCount = activeOrders.filter(
+      (o) => o.status === "pending" || o.status === "delivering"
+    ).length;
+    els.deliveringCountBadge.textContent = String(waitingArrivalCount);
 
     // Map box number -> latest active order in that box
     const boxOrderMap = new Map();
@@ -342,6 +372,11 @@
         ledClass = "led-delivering";
         statusLabel = "配達中";
         metaText = `ドローン飛行中… ${localOrder.sm}`;
+      } else if (localOrder && localOrder.status === "pending") {
+        stateClass = "state-delivering";
+        ledClass = "led-delivering";
+        statusLabel = "準備中";
+        metaText = `スーパー積み込み待ち… ${localOrder.sm}`;
       }
 
       const unit = document.createElement("div");
@@ -381,22 +416,28 @@
   function triggerDroneArrival() {
     const orders = loadOrders();
     const usedTokens = loadUsedTokens();
+    const nowIso = new Date().toISOString();
     let arrivedCount = 0;
 
     const updated = orders.map((order) => {
       if (
         order.lid === state.currentLockerId &&
-        order.status === "delivering" &&
+        (order.status === "delivering" || order.status === "pending") &&
         !usedTokens[order.tk]
       ) {
         arrivedCount += 1;
-        return { ...order, status: "stored" };
+        return {
+          ...order,
+          status: "stored",
+          launchedAt: order.launchedAt || nowIso,
+          arrivedAt: nowIso
+        };
       }
       return order;
     });
 
     if (arrivedCount === 0) {
-      showToast("配達中の注文はありません（別端末QRはそのまま読み取り可能です）");
+      showToast("配達中・準備中の注文はありません（別端末QRはそのまま読み取り可能です）");
       return;
     }
 
@@ -867,6 +908,15 @@
 
       renderLockerSelector();
       renderLockerGrid();
+
+      // Periodically finalize test flights whose ETA has elapsed
+      setInterval(() => {
+        if (syncArrivedFlights()) {
+          renderLockerGrid();
+          playArrivalChime();
+          showToast("🚁 ドローンが到着し、荷物をロッカーへ格納しました！");
+        }
+      }, 500);
     } catch (err) {
       console.error("Failed to load ./data/db.json:", err);
       showGlobalError(
