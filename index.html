@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>信州ドローン宅配便｜ユーザー注文・QR発行</title>
+  <meta name="description" content="長野県の山間部向けドローン配送 注文アプリ＆スマートロッカー開錠QRコード発行デモシステム">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231c5c36'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E%F0%9F%9A%81%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-identity" href="./index.html">
+        <div class="brand-mark" aria-hidden="true">🚁</div>
+        <div>
+          <p class="brand-title">信州ドローン宅配便</p>
+          <p class="brand-subtitle">長野県山間部 スマートロッカー配送デモ</p>
+        </div>
+      </a>
+      <nav class="mode-nav" aria-label="画面切替">
+        <a class="mode-link is-active" href="./index.html" aria-current="page">🛒 ユーザー注文画面</a>
+        <a class="mode-link" href="./locker.html">📦 ロッカー端末画面</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <h1 class="sr-only">ドローン配送 注文＆スマートロッカー開錠QRコード発行</h1>
+
+    <div id="global-error" class="alert alert-error" hidden role="alert"></div>
+
+    <!-- Sub-tabs: New Order vs History -->
+    <div class="page-subtabs" role="tablist" aria-label="注文メニュー">
+      <button id="tab-new-order" class="subtab-btn is-active" type="button" role="tab" aria-selected="true">
+        🛒 新しく注文する
+      </button>
+      <button id="tab-history" class="subtab-btn" type="button" role="tab" aria-selected="false">
+        🕒 注文履歴・QR再表示
+        <span id="history-count-pill" class="count-pill tabular-nums">0</span>
+      </button>
+    </div>
+
+    <!-- New Order Flow View -->
+    <section id="view-order-flow" aria-label="新規注文ステップ">
+      <!-- 4-Step Progress Indicator -->
+      <div class="stepper" role="navigation" aria-label="注文ステップ">
+        <button id="stepper-1" class="step-item is-current" type="button" data-step="1">
+          <span class="step-num">1</span>
+          <span>ロッカー選択</span>
+        </button>
+        <button id="stepper-2" class="step-item" type="button" data-step="2" disabled>
+          <span class="step-num">2</span>
+          <span>スーパー選択</span>
+        </button>
+        <button id="stepper-3" class="step-item" type="button" data-step="3" disabled>
+          <span class="step-num">3</span>
+          <span>商品＆カート</span>
+        </button>
+        <button id="stepper-4" class="step-item" type="button" data-step="4" disabled>
+          <span class="step-num">4</span>
+          <span>QR発行</span>
+        </button>
+      </div>
+
+      <!-- STEP 1: Select Locker -->
+      <section id="step-1" class="card" aria-labelledby="step1-heading">
+        <h2 id="step1-heading" class="section-heading">Step 1. 配送先ロッカーを選ぶ</h2>
+        <p class="section-lead">お荷物を受け取るお近くのドローンポート（スマートロッカー）を選択してください。</p>
+        <div id="locker-list" class="selection-grid"></div>
+      </section>
+
+      <!-- STEP 2: Select Supermarket -->
+      <section id="step-2" class="card" hidden aria-labelledby="step2-heading">
+        <div class="context-banner">
+          <div class="context-info">
+            <span class="context-label">選択中の配送先ロッカー</span>
+            <span id="step2-locker-label" class="context-value">-</span>
+          </div>
+          <button id="btn-back-to-step1" class="btn btn-secondary btn-sm" type="button">← ロッカーを変更</button>
+        </div>
+        <h2 id="step2-heading" class="section-heading">Step 2. 注文するスーパーを選ぶ</h2>
+        <p class="section-lead">選択したロッカーへドローン配送可能な提携スーパーのみ表示しています。</p>
+        <div id="supermarket-list" class="selection-grid"></div>
+      </section>
+
+      <!-- STEP 3: Select Products & Cart -->
+      <section id="step-3" class="card" hidden aria-labelledby="step3-heading">
+        <div class="context-banner">
+          <div class="context-info">
+            <span class="context-label">配送先 ／ 注文先スーパー</span>
+            <span id="step3-context-label" class="context-value">-</span>
+          </div>
+          <button id="btn-back-to-step2" class="btn btn-secondary btn-sm" type="button">← スーパーを変更</button>
+        </div>
+
+        <h2 id="step3-heading" class="section-heading">Step 3. 商品を選ぶ</h2>
+        <p class="section-lead">「＋」「−」ボタンで数量を選んでください。合計重量 5,000g まで1回の便でお届けできます。</p>
+
+        <!-- Real-time Drone Payload Meter -->
+        <div id="payload-card" class="payload-card" aria-live="polite">
+          <div class="payload-header">
+            <span class="payload-title">🚁 ドローン積載重量メーター</span>
+            <span id="payload-numbers" class="payload-numbers tabular-nums">0 g / 5,000 g (0%)</span>
+          </div>
+          <div class="payload-track" role="progressbar" aria-label="ドローン積載重量" aria-valuemin="0" aria-valuemax="5000" aria-valuenow="0" id="payload-progressbar">
+            <div id="payload-fill" class="payload-fill"></div>
+          </div>
+          <p id="payload-warning" class="payload-alert-text" hidden>
+            ⚠️ 最大積載量（5,000g）を超えています。商品を減らしてから注文確定してください。
+          </p>
+        </div>
+
+        <!-- Category Filters -->
+        <div id="category-bar" class="category-bar" role="group" aria-label="商品カテゴリ絞り込み"></div>
+
+        <!-- Products Grid -->
+        <div id="product-grid" class="product-grid"></div>
+
+        <!-- Cart Summary & Checkout -->
+        <div class="cart-panel" aria-label="ご注文カート">
+          <div class="row-between" style="margin-bottom: 0.75rem;">
+            <h3 class="cart-title" style="margin: 0;">🛒 カートの内容（<span id="cart-item-count" class="tabular-nums">0</span>点）</h3>
+            <button id="btn-clear-cart" class="btn btn-danger-outline btn-sm" type="button" hidden>カートを空にする</button>
+          </div>
+          <ul id="cart-items-list" class="cart-items-list"></ul>
+          <div class="cart-totals tabular-nums">
+            <div class="cart-total-row">
+              <span>商品小計</span>
+              <span id="cart-subtotal">0円</span>
+            </div>
+            <div class="cart-total-row">
+              <span>ドローン配送料</span>
+              <span id="cart-delivery-fee">0円</span>
+            </div>
+            <div class="cart-total-row is-grand">
+              <span>お支払い合計（税込）</span>
+              <span id="cart-grand-total">0円</span>
+            </div>
+          </div>
+          <button id="btn-confirm-order" class="btn btn-primary btn-lg btn-block" type="button" disabled>
+            ✅ この内容で注文を確定し、開錠QRを発行する
+          </button>
+        </div>
+      </section>
+
+      <!-- STEP 4: Confirmation & QR Code Ticket -->
+      <section id="step-4" hidden aria-labelledby="step4-heading">
+        <div class="qr-ticket">
+          <div class="qr-ticket-header">
+            <h2 id="step4-heading">🎉 ご注文が確定しました！</h2>
+            <p>荷物到着後、このQRコードをロッカーのカメラにかざして開錠してください。</p>
+          </div>
+          <div class="qr-ticket-body">
+            <div class="qr-highlights tabular-nums">
+              <div class="highlight-box is-primary">
+                <span class="highlight-label">割り当てロッカー扉</span>
+                <span id="qr-box-number" class="highlight-value">Box #1</span>
+              </div>
+              <div class="highlight-box">
+                <span class="highlight-label">6桁 予備PINコード</span>
+                <span id="qr-pin-code" class="highlight-value">000 000</span>
+              </div>
+            </div>
+
+            <div class="qr-frame">
+              <div id="qr-canvas-wrap" class="qr-canvas-wrap">
+                <canvas id="order-qr-canvas" aria-label="スマートロッカー開錠用QRコード"></canvas>
+              </div>
+              <p class="qr-caption">別端末のロッカー画面でもそのまま読み取って開錠できます</p>
+            </div>
+
+            <div class="qr-actions is-two-col">
+              <button id="btn-download-qr" class="btn btn-secondary" type="button">💾 QR画像を保存（PNG）</button>
+              <button id="btn-copy-qr-text" class="btn btn-secondary" type="button">📋 QRテキストをコピー</button>
+            </div>
+
+            <table class="qr-details-table tabular-nums">
+              <tbody>
+                <tr>
+                  <th>注文ID</th>
+                  <td id="qr-order-id">-</td>
+                </tr>
+                <tr>
+                  <th>配送先ロッカー</th>
+                  <td id="qr-locker-info">-</td>
+                </tr>
+                <tr>
+                  <th>注文先スーパー</th>
+                  <td id="qr-supermarket-name">-</td>
+                </tr>
+                <tr>
+                  <th>ご注文内容</th>
+                  <td id="qr-items-summary">-</td>
+                </tr>
+                <tr>
+                  <th>合計金額・重量</th>
+                  <td id="qr-total-summary">-</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="qr-actions">
+              <a id="btn-go-locker-test" class="btn btn-accent btn-lg btn-block" href="./locker.html">
+                📦 ロッカー端末画面へ移動して開錠テスト →
+              </a>
+              <button id="btn-start-new-order" class="btn btn-secondary btn-block" type="button">
+                ＋ 続けて新しい注文を作成する
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- Order History View -->
+    <section id="view-history" class="card" hidden aria-labelledby="history-heading">
+      <div class="row-between" style="margin-bottom: 0.75rem;">
+        <div>
+          <h2 id="history-heading" class="section-heading">🕒 注文履歴・QRコード再表示</h2>
+          <p class="section-lead" style="margin-bottom: 0;">このブラウザで作成した注文のQRコードをいつでも再表示できます。</p>
+        </div>
+        <button id="btn-clear-history" class="btn btn-danger-outline btn-sm" type="button" hidden>履歴をすべて削除</button>
+      </div>
+      <div id="history-list" class="history-list"></div>
+    </section>
+  </main>
+
+  <!-- History QR Modal -->
+  <div id="history-qr-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="history-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header-success">
+        <span id="modal-history-box" class="modal-big-box tabular-nums">Box #1</span>
+        <h2 id="history-modal-title">開錠用QRコード</h2>
+        <p id="modal-history-locker">-</p>
+      </div>
+      <div class="modal-body">
+        <div class="qr-frame" style="margin: 0 auto;">
+          <div class="qr-canvas-wrap">
+            <canvas id="history-qr-canvas" aria-label="再表示された開錠用QRコード"></canvas>
+          </div>
+          <p class="qr-caption tabular-nums">6桁PIN：<strong id="modal-history-pin">000 000</strong></p>
+        </div>
+        <table class="qr-details-table tabular-nums">
+          <tbody>
+            <tr>
+              <th>注文ID</th>
+              <td id="modal-history-oid">-</td>
+            </tr>
+            <tr>
+              <th>スーパー</th>
+              <td id="modal-history-sm">-</td>
+            </tr>
+            <tr>
+              <th>点数・合計</th>
+              <td id="modal-history-summary">-</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="qr-actions is-two-col">
+          <button id="btn-modal-download-qr" class="btn btn-secondary btn-sm" type="button">💾 QR画像を保存</button>
+          <button id="btn-modal-copy-qr" class="btn btn-secondary btn-sm" type="button">📋 QRテキストをコピー</button>
+        </div>
+        <a id="btn-modal-go-locker" class="btn btn-accent btn-block" href="./locker.html">📦 ロッカー端末画面を開く</a>
+        <button id="btn-close-history-modal" class="btn btn-primary btn-block" type="button">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <footer class="site-footer">
+    長野県山間部 ドローン配送＆スマートロッカー開錠デモシステム（静的Webアプリ・GitHub Pages対応）
+  </footer>
+
+  <!-- QR Code Generator Library (CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js"></script>
+  <script src="./js/order.js"></script>
+</body>
+</html>

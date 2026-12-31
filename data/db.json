@@ -1,0 +1,345 @@
+{
+  "maxPayloadG": 5000,
+  "supermarkets": [
+    {
+      "id": "SM01",
+      "name": "A・コープ ファーマーズたかぎ店",
+      "area": "下伊那郡喬木村",
+      "deliveryFee": 300,
+      "description": "喬木村の採れたて地元野菜や信州産のお肉、毎日の食卓に欠かせない生鮮・日用品がそろう地域密着スーパー。"
+    },
+    {
+      "id": "SM02",
+      "name": "ツルヤ 飯山店",
+      "area": "飯山市・奥信濃エリア",
+      "deliveryFee": 350,
+      "description": "長野県で親しまれるオリジナル食品、焼きたてパン、旬の信州りんごや定番飲料まで幅広く取りそろえ。"
+    },
+    {
+      "id": "SM03",
+      "name": "デリシア 木曽店",
+      "area": "木曽郡木曽町",
+      "deliveryFee": 350,
+      "description": "木曽地域の暮らしを支えるスーパー。手作りの温かい惣菜やお弁当、お米、生活必需品が充実しています。"
+    },
+    {
+      "id": "SM04",
+      "name": "綿半スーパーセンター 飯田店",
+      "area": "飯田市・南信州エリア",
+      "deliveryFee": 400,
+      "description": "生鮮食品からトイレットペーパー・電池・防災用品まで、山間部で必要な日用品をまとめてお届けします。"
+    }
+  ],
+  "products": [
+    {
+      "id": "P0101",
+      "supermarketId": "SM01",
+      "name": "信州産 ふじりんご（3玉）",
+      "category": "生鮮",
+      "price": 540,
+      "weightG": 900,
+      "emoji": "🍎",
+      "inStock": true
+    },
+    {
+      "id": "P0102",
+      "supermarketId": "SM01",
+      "name": "喬木産 朝採れ旬野菜セット",
+      "category": "生鮮",
+      "price": 680,
+      "weightG": 1100,
+      "emoji": "🥬",
+      "inStock": true
+    },
+    {
+      "id": "P0103",
+      "supermarketId": "SM01",
+      "name": "信州産 豚こま切れ肉（300g）",
+      "category": "生鮮",
+      "price": 460,
+      "weightG": 330,
+      "emoji": "🥩",
+      "inStock": true
+    },
+    {
+      "id": "P0104",
+      "supermarketId": "SM01",
+      "name": "おやき詰め合わせ（野沢菜・なす 4個）",
+      "category": "惣菜",
+      "price": 620,
+      "weightG": 440,
+      "emoji": "🥟",
+      "inStock": true
+    },
+    {
+      "id": "P0105",
+      "supermarketId": "SM01",
+      "name": "信州安曇野の牛乳（1L）",
+      "category": "飲料",
+      "price": 268,
+      "weightG": 1050,
+      "emoji": "🥛",
+      "inStock": true
+    },
+    {
+      "id": "P0106",
+      "supermarketId": "SM01",
+      "name": "南アルプス天然水（2L×2本）",
+      "category": "飲料",
+      "price": 240,
+      "weightG": 4120,
+      "emoji": "💧",
+      "inStock": true
+    },
+    {
+      "id": "P0107",
+      "supermarketId": "SM01",
+      "name": "ボックスティッシュ（5箱組）",
+      "category": "日用品",
+      "price": 398,
+      "weightG": 780,
+      "emoji": "🧻",
+      "inStock": true
+    },
+    {
+      "id": "P0201",
+      "supermarketId": "SM02",
+      "name": "ツルヤオリジナル りんごバタージャム",
+      "category": "生鮮",
+      "price": 378,
+      "weightG": 340,
+      "emoji": "🍯",
+      "inStock": true
+    },
+    {
+      "id": "P0202",
+      "supermarketId": "SM02",
+      "name": "信州産 新鮮たまご（10個入）",
+      "category": "生鮮",
+      "price": 298,
+      "weightG": 680,
+      "emoji": "🥚",
+      "inStock": true
+    },
+    {
+      "id": "P0203",
+      "supermarketId": "SM02",
+      "name": "焼きたて食パン（6枚切）",
+      "category": "惣菜",
+      "price": 215,
+      "weightG": 390,
+      "emoji": "🍞",
+      "inStock": true
+    },
+    {
+      "id": "P0204",
+      "supermarketId": "SM02",
+      "name": "信州そば ざるセット（2人前）",
+      "category": "惣菜",
+      "price": 520,
+      "weightG": 560,
+      "emoji": "🍜",
+      "inStock": true
+    },
+    {
+      "id": "P0205",
+      "supermarketId": "SM02",
+      "name": "長野県産 りんごジュース（1L）",
+      "category": "飲料",
+      "price": 345,
+      "weightG": 1080,
+      "emoji": "🧃",
+      "inStock": true
+    },
+    {
+      "id": "P0206",
+      "supermarketId": "SM02",
+      "name": "飯山産 コシヒカリ（2kg）",
+      "category": "生鮮",
+      "price": 1280,
+      "weightG": 2050,
+      "emoji": "🌾",
+      "inStock": true
+    },
+    {
+      "id": "P0207",
+      "supermarketId": "SM02",
+      "name": "キッチンペーパー（4ロール）",
+      "category": "日用品",
+      "price": 328,
+      "weightG": 540,
+      "emoji": "🧻",
+      "inStock": true
+    },
+    {
+      "id": "P0301",
+      "supermarketId": "SM03",
+      "name": "塩鮭と煮物の和風幕の内弁当",
+      "category": "惣菜",
+      "price": 598,
+      "weightG": 480,
+      "emoji": "🍱",
+      "inStock": true
+    },
+    {
+      "id": "P0302",
+      "supermarketId": "SM03",
+      "name": "信州名物 山賊焼き（1枚）",
+      "category": "惣菜",
+      "price": 430,
+      "weightG": 310,
+      "emoji": "🍗",
+      "inStock": true
+    },
+    {
+      "id": "P0303",
+      "supermarketId": "SM03",
+      "name": "木曽産 きのこ盛り合わせ",
+      "category": "生鮮",
+      "price": 420,
+      "weightG": 450,
+      "emoji": "🍄",
+      "inStock": true
+    },
+    {
+      "id": "P0304",
+      "supermarketId": "SM03",
+      "name": "国産 塩さば切身（3切）",
+      "category": "生鮮",
+      "price": 480,
+      "weightG": 320,
+      "emoji": "🐟",
+      "inStock": true
+    },
+    {
+      "id": "P0305",
+      "supermarketId": "SM03",
+      "name": "緑茶ペットボトル（2L）",
+      "category": "飲料",
+      "price": 178,
+      "weightG": 2080,
+      "emoji": "🍵",
+      "inStock": true
+    },
+    {
+      "id": "P0306",
+      "supermarketId": "SM03",
+      "name": "信州味噌 こうじ仕立て（750g）",
+      "category": "生鮮",
+      "price": 410,
+      "weightG": 820,
+      "emoji": "🥣",
+      "inStock": true
+    },
+    {
+      "id": "P0307",
+      "supermarketId": "SM03",
+      "name": "食器用洗剤＆スポンジセット",
+      "category": "日用品",
+      "price": 360,
+      "weightG": 420,
+      "emoji": "🧽",
+      "inStock": true
+    },
+    {
+      "id": "P0401",
+      "supermarketId": "SM04",
+      "name": "南信州産 季節の野菜＆果物パック",
+      "category": "生鮮",
+      "price": 750,
+      "weightG": 1250,
+      "emoji": "🥕",
+      "inStock": true
+    },
+    {
+      "id": "P0402",
+      "supermarketId": "SM04",
+      "name": "手巻きおにぎり 3種セット",
+      "category": "惣菜",
+      "price": 420,
+      "weightG": 360,
+      "emoji": "🍙",
+      "inStock": true
+    },
+    {
+      "id": "P0403",
+      "supermarketId": "SM04",
+      "name": "トイレットペーパー（12ロール）",
+      "category": "日用品",
+      "price": 498,
+      "weightG": 1350,
+      "emoji": "🧻",
+      "inStock": true
+    },
+    {
+      "id": "P0404",
+      "supermarketId": "SM04",
+      "name": "単3アルカリ乾電池（10本パック）",
+      "category": "日用品",
+      "price": 548,
+      "weightG": 260,
+      "emoji": "🔋",
+      "inStock": true
+    },
+    {
+      "id": "P0405",
+      "supermarketId": "SM04",
+      "name": "貼るカイロ 温熱パック（10枚入）",
+      "category": "日用品",
+      "price": 398,
+      "weightG": 410,
+      "emoji": "🔥",
+      "inStock": true
+    },
+    {
+      "id": "P0406",
+      "supermarketId": "SM04",
+      "name": "スポーツドリンク（500ml×4本）",
+      "category": "飲料",
+      "price": 440,
+      "weightG": 2120,
+      "emoji": "🥤",
+      "inStock": true
+    },
+    {
+      "id": "P0407",
+      "supermarketId": "SM04",
+      "name": "南信州産 シャインマスカット（季節限定）",
+      "category": "生鮮",
+      "price": 1680,
+      "weightG": 650,
+      "emoji": "🍇",
+      "inStock": false
+    }
+  ],
+  "lockers": [
+    {
+      "id": "L01",
+      "name": "喬木村・山間集落ポート",
+      "address": "長野県下伊那郡喬木村 大島地区公民館前",
+      "boxCount": 6,
+      "availableSupermarketIds": ["SM01", "SM04"]
+    },
+    {
+      "id": "L02",
+      "name": "栄村・切明ポート",
+      "address": "長野県下水内郡栄村堺 切明集落センター横",
+      "boxCount": 6,
+      "availableSupermarketIds": ["SM02"]
+    },
+    {
+      "id": "L03",
+      "name": "王滝村・滝越ポート",
+      "address": "長野県木曽郡王滝村滝越 集落待合所前",
+      "boxCount": 6,
+      "availableSupermarketIds": ["SM03"]
+    },
+    {
+      "id": "L04",
+      "name": "大鹿村・大河原ポート",
+      "address": "長野県下伊那郡大鹿村大河原 交流広場ドローン発着場",
+      "boxCount": 6,
+      "availableSupermarketIds": ["SM01", "SM03", "SM04"]
+    }
+  ]
+}
